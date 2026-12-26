@@ -2,89 +2,57 @@
 
 <img src="public/logo.svg" width="128" align="right">
 
-[![Travis Build](https://travis-ci.com/thedaviddelta/lingva-translate.svg?branch=main)](https://travis-ci.com/thedaviddelta/lingva-translate)
-[![Vercel Status](https://img.shields.io/github/deployments/thedaviddelta/lingva-translate/Production?label=vercel&logo=vercel&color=f5f5f5)](https://lingva.ml/)
-[![Cypress Tests](https://img.shields.io/endpoint?url=https://dashboard.cypress.io/badge/simple/qgjdyd&style=flat&logo=cypress)](https://dashboard.cypress.io/projects/qgjdyd/runs)
-[![License](https://img.shields.io/github/license/thedaviddelta/lingva-translate)](./LICENSE)
-[![Awesome Humane Tech](https://raw.githubusercontent.com/humanetech-community/awesome-humane-tech/main/humane-tech-badge.svg?sanitize=true)](https://github.com/humanetech-community/awesome-humane-tech)
-[<img src="https://www.datocms-assets.com/31049/1618983297-powered-by-vercel.svg" alt="Powered by Vercel" height="20">](https://vercel.com?utm_source=lingva-team&utm_campaign=oss)
+[![Version 0.3.3](https://img.shields.io/badge/version-0.3.3-20B2AA)](https://github.com/Thana-Teros/lingva-translate/tree/v0.3.3)
+[![Docker build](https://github.com/Thana-Teros/lingva-translate/actions/workflows/docker.yml/badge.svg)](https://github.com/Thana-Teros/lingva-translate/actions/workflows/docker.yml)
+[![License](https://img.shields.io/github/license/Thana-Teros/lingva-translate)](./LICENSE)
 
-Alternative front-end for Google Translate, serving as a Free and Open Source translator with over a hundred languages available
+Free and open-source translation web application with configurable translation engines, automatic language detection, text-to-speech and dictionary information. This fork of [thedaviddelta/lingva-translate](https://github.com/thedaviddelta/lingva-translate) restores translation, pronunciation and dictionary support while keeping the Lingva interface and its REST and GraphQL APIs.
 
+## Features
 
-## How does it work?
+- **Translation:** choose self-hosted LibreTranslate, official Google Cloud Translation Basic or the legacy anonymous Google scraper. The available language list depends on the selected provider.
+- **Automatic detection:** LibreTranslate uses its language detector, supplemented by [TinyLD](https://github.com/komodojp/tinyld) for unambiguous short phrases. If detection fails, select the source language manually.
+- **Pronunciation:** offline speech synthesis with eSpeak NG and MP3 encoding with LAME, with WAV as a fallback. Available languages and pronunciation quality depend on the installed voices. Speech is limited to 200 characters per request.
+- **Dictionary:** local Wiktionary-derived dictionaries or online English Wiktionary lookups, with definitions, examples, synonyms, phonetic pronunciation and alternative translations when available.
+- **Web interface and APIs:** source and target language selectors, light and dark themes, and REST and GraphQL endpoints using the same configured backend.
 
-Inspired by projects like [NewPipe](https://github.com/TeamNewPipe/NewPipe), [Nitter](https://github.com/zedeus/nitter), [Invidious](https://github.com/iv-org/invidious) or [Bibliogram](https://git.sr.ht/~cadence/bibliogram), *Lingva* scrapes through Google Translate and retrieves the translation without directly accessing any Google-related service, preventing them from tracking.
-
-For this purpose, *Lingva* is built, among others, with the following Open Source resources:
-
-+ [Lingva Scraper](https://github.com/thedaviddelta/lingva-scraper), a Google Translate scraper built and maintained specifically for this project, which obtains all kind of information from this platform.
-+ [TypeScript](https://www.typescriptlang.org/), the JavaScript superset, as the language.
-+ [React](https://reactjs.org/) as the main front-end framework.
-+ [Next.js](https://nextjs.org/) as the complementary React framework, that provides Server-Side Rendering, Static Site Generation or serverless API endpoints.
-+ [ChakraUI](https://chakra-ui.com/) for the in-component styling.
-+ [Jest](https://jestjs.io/), [Testing Library](https://testing-library.com/) & [Cypress](https://www.cypress.io/) for unit, integration & E2E testing.
-+ [Apollo Server](https://www.apollographql.com/docs/apollo-server/) for handling the GraphQL endpoint.
-+ [Inkscape](https://inkscape.org/) for designing both the logo and the banner.
-
+The application uses Next.js, React, TypeScript and Chakra UI. Its server-side translation and enrichment logic is provided by the maintained [Lingva Scraper fork](https://github.com/Thana-Teros/lingva-scraper), packaged with the application.
 
 ## Deployment
 
-### Translation providers in this fork
+The public Docker image is available from [GitHub Container Registry](https://github.com/users/Thana-Teros/packages/container/package/lingva-translate) for Linux amd64. Its current published version is `ghcr.io/thana-teros/lingva-translate:0.3.3`; `latest` tracks published versions. The single-container deployment continues to expose port `3000` by default.
 
-The original anonymous Google Translate endpoint can return HTTP 429 or CAPTCHA pages. This fork supports two independent providers through `LINGVA_TRANSLATION_PROVIDER`. The same Lingva interface and REST/GraphQL translation endpoints are used with either provider.
+### Select a translation provider
 
-| Variable | Value / purpose |
-| --- | --- |
-| `LINGVA_TRANSLATION_PROVIDER` | `libretranslate` (default Docker mode), `google-cloud`, or `google-scraper` (legacy, may be rate limited) |
-| `LINGVA_GOOGLE_API_KEY` | Required for `google-cloud`. Enable [Cloud Translation Basic](https://cloud.google.com/translate/docs/setup) for the Google Cloud project and restrict the key to the Translation API. Keep it server-side. |
-| `LT_LOAD_ONLY` | Optional comma-separated LibreTranslate model languages such as `en,fr,de,es`. Leave unset to install every available model automatically, prioritizing both French-English directions and configured default languages. Missing models in existing volumes are retried at startup. |
-| `LINGVA_LIBRETRANSLATE_URL` | Optional external self-hosted LibreTranslate base URL. If unset, Docker runs its integrated engine on a private loopback address. |
-| `LINGVA_LIBRETRANSLATE_API_KEY` | Optional authentication key for an external LibreTranslate service. |
-| `LINGVA_AUDIO_MODE` | `local` (default) uses eSpeak NG to synthesize speech offline; `legacy` selects the old Google speech scraper, and `off` disables speech. |
-| `LINGVA_DICTIONARY_MODE` | `local` (default Docker mode) reads offline dictionary indexes; `wiktionary` looks up short terms on English Wiktionary; `off` disables dictionary lookup. |
-| `LINGVA_DICTIONARY_LANGUAGES` | Comma-separated local dictionary languages. Default `en,fr`; also supports `cs,de,el,es,id,it,ja,ko,ms,nl,pl,pt,ru,th,tr,vi,zh`. |
-| `LINGVA_DICTIONARY_DIR` | Directory for persistent local dictionary indexes. Default `/home/libretranslate/.local/share/lingva-dictionaries`. |
+| Provider | Configuration | Requirements |
+| --- | --- | --- |
+| LibreTranslate (Docker default) | `libretranslate` | Local Argos models; initial network access for missing downloads. No per-request API charges. |
+| Google Cloud Translation Basic | `google-cloud` | Internet connection and Google Cloud API key; [pricing and quotas](https://cloud.google.com/translate/pricing) apply. No local translation models. |
+| Legacy Google scraper | `google-scraper` | Internet connection; the anonymous Google service can return HTTP 429 or CAPTCHA pages. |
 
-LibreTranslate translates locally without an API key or a per-request bill. Initial model downloads may be large and take a long time. Use a model volume to preserve them when replacing the container. Only installed languages are shown in the language selector. Google Cloud runs remotely and requires no local models; its [pricing and quotas](https://cloud.google.com/translate/pricing) apply. No automatic translation provider fallback is performed, so a local translation cannot silently be sent to a remote API.
+The translation provider is selected with `LINGVA_TRANSLATION_PROVIDER`. Each request uses the selected engine. Audio and dictionary modes can be chosen independently. The local translation, audio and dictionary modes process queries on the server once their required data is installed. The remote modes send the relevant query to their respective services.
 
-Audio is generated locally with [eSpeak NG](https://github.com/espeak-ng/espeak-ng) and compressed to MP3 where available. Pronunciation quality and available voices depend on the installed eSpeak NG version. Dictionary entries populate the UI, REST and GraphQL with definitions, examples, synonyms, pronunciation and alternative translations when supplied by the source. Local dictionaries are prepared in the background from [Kaikki/Wiktextract](https://kaikki.org/dictionary/rawdata.html); English uses the compact Simple English edition, while other languages use their corresponding Wiktionary edition. The French dictionary download is approximately 700 MB compressed, and other editions vary. Keep the model/dictionary volume across updates. The online mode queries English Wiktionary for short terms, provides English glosses for many source languages, and requires internet access. Neither dictionary mode uses a paid translation API for definitions. Dictionary data is attributed at the entry level and remains under its original license. Frequency `0` indicates that the source does not provide a frequency measurement.
+### Docker Compose — local translation and dictionary
 
-As *Lingva* is a [Next.js](https://nextjs.org/) project you can deploy your own instance anywhere Next is supported.
+Save the following as `compose.yaml`. Replace `lingva.example.com` with your instance's actual domain.
 
-The only requirement is to set an environment variable called `NEXT_PUBLIC_SITE_DOMAIN` with the domain you're deploying the instance under. This is used for the canonical URL and the meta tags.
-
-Optionally, there are other environment variables available:
-+ `NEXT_PUBLIC_FORCE_DEFAULT_THEME`: Force a certain theme over the system preference set by the user. The accepted values are `light` and `dark`.
-+ `NEXT_PUBLIC_DEFAULT_SOURCE_LANG`: Set an initial *source* language instead of the default `auto`.
-+ `NEXT_PUBLIC_DEFAULT_TARGET_LANG`: Set an initial *target* language instead of the default `en`.
-
-### Docker
-
-The fork's Docker image is distributed through [GitHub Container Registry](https://github.com/users/Thana-Teros/packages/container/package/lingva-translate). The single-container deployment, port 3000, and existing configuration variables remain available. LibreTranslate starts internally only in local mode. Pin `ghcr.io/thana-teros/lingva-translate:0.3.3` for this version; `latest` tracks releases. The first startup with all models may take substantial time; the logs show missing model downloads and language readiness. A partially populated volume is repaired, and Lingva does not start if the configured essential languages are unavailable. Short unambiguous phrases are additionally checked with a local language detector.
-
-#### Docker Compose:
-
-```
-version: '3'
-
+```yaml
 services:
-
   lingva:
     container_name: lingva
-    image: ghcr.io/thana-teros/lingva-translate:latest
+    image: ghcr.io/thana-teros/lingva-translate:0.3.3
     restart: unless-stopped
     environment:
-      - site_domain=lingva.ml
+      - site_domain=lingva.example.com
       - force_default_theme=light
       - default_source_lang=auto
-      - default_target_lang=en
+      - default_target_lang=fr
       - LINGVA_TRANSLATION_PROVIDER=libretranslate
       - LINGVA_AUDIO_MODE=local
       - LINGVA_DICTIONARY_MODE=local
       - LINGVA_DICTIONARY_LANGUAGES=en,fr
     ports:
-      - 3000:3000
+      - "3000:3000"
     volumes:
       - lingva-models:/home/libretranslate/.local
 
@@ -92,160 +60,164 @@ volumes:
   lingva-models:
 ```
 
-For Google Cloud, change the provider and supply the key in your deployment environment. No LibreTranslate models are downloaded in this mode; retaining the volume is useful for the local dictionary indexes.
+By default, the container attempts to install all available translation models, prioritizing English, French and the configured default languages. To reduce initial download time and storage, add `LT_LOAD_ONLY=en,fr,de,es` to the environment, adjusting the list to your needs. English and configured default languages are included automatically. LibreTranslate runs on a private loopback address inside the same container.
+
+### Docker Compose — Google Cloud translation and online dictionary
+
+Enable [Cloud Translation Basic](https://cloud.google.com/translate/docs/setup) in your Google Cloud project and restrict the API key to the Translation API. Set `LINGVA_GOOGLE_API_KEY` in your deployment environment or in a private `.env` file next to `compose.yaml`. Keep the key server-side.
 
 ```yaml
+services:
+  lingva:
+    container_name: lingva
+    image: ghcr.io/thana-teros/lingva-translate:0.3.3
+    restart: unless-stopped
     environment:
-      - site_domain=lingva.ml
+      - site_domain=lingva.example.com
       - force_default_theme=light
       - default_source_lang=auto
-      - default_target_lang=en
+      - default_target_lang=fr
       - LINGVA_TRANSLATION_PROVIDER=google-cloud
       - LINGVA_GOOGLE_API_KEY=${LINGVA_GOOGLE_API_KEY}
       - LINGVA_AUDIO_MODE=local
       - LINGVA_DICTIONARY_MODE=wiktionary
+    ports:
+      - "3000:3000"
+    volumes:
+      - lingva-models:/home/libretranslate/.local
+
+volumes:
+  lingva-models:
 ```
 
-#### Docker Run
+This configuration downloads neither translation models nor local dictionary indexes. The persistent volume can also be used when switching to a local mode later.
 
-```bash
-docker run -p 3000:3000 -e site_domain=lingva.ml -e force_default_theme=light -e default_source_lang=auto -e default_target_lang=en -e LINGVA_TRANSLATION_PROVIDER=libretranslate -v lingva-models:/home/libretranslate/.local ghcr.io/thana-teros/lingva-translate:latest
+### Start or update
+
+Run these commands from the Compose directory, after selecting your desired configuration and image tag.
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose logs -f lingva
 ```
 
-### Vercel
+Open `http://localhost:3000` on the Docker host (or your configured domain). The initial preparation of the translation models can take a substantial amount of time. The logs show model downloads and engine readiness. Local dictionary indexes are prepared in the background, so translations can be available before dictionary lookup finishes.
 
-Another easy way is to use the Next.js creators' own platform, [Vercel](https://vercel.com/), where you can deploy it for free with the following button.
+To update an existing installation, keep the same volume, change the image tag in Compose and run the commands above. Existing partially populated model volumes are repaired at startup, missing optional models are retried on restart, and the application checks that required languages are available before starting. The entrypoint prepares volume ownership if necessary, then runs the services as an unprivileged user.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/git/external?repository-url=https%3A%2F%2Fgithub.com%2Fthedaviddelta%2Flingva-translate%2Ftree%2Fmain&env=NEXT_PUBLIC_SITE_DOMAIN&envDescription=Your%20domain&utm_source=lingva-team&utm_campaign=oss)
+### Docker Run
 
+The same local configuration is also available using Docker directly.
 
-## Instances
+```sh
+docker run -d --name lingva --restart unless-stopped -p 3000:3000 -e site_domain=lingva.example.com -e default_source_lang=auto -e default_target_lang=fr -e LINGVA_TRANSLATION_PROVIDER=libretranslate -e LINGVA_AUDIO_MODE=local -e LINGVA_DICTIONARY_MODE=local -e LINGVA_DICTIONARY_LANGUAGES=en,fr -v lingva-models:/home/libretranslate/.local ghcr.io/thana-teros/lingva-translate:0.3.3
+```
 
-These are the currently known *Lingva* instances. Feel free to make a Pull Request including yours (please remember to add `[skip ci]` to the last commit).
+### Configuration reference
 
-| Domain                                                                      | Hosting                                   | SSL Provider                                                                                    |
-|:---------------------------------------------------------------------------:|:-----------------------------------------:|:-----------------------------------------------------------------------------------------------:|
-| [lingva.ml](https://lingva.ml/) (Official)                                  | [Vercel](https://vercel.com/)             | [Let's Encrypt](https://www.ssllabs.com/ssltest/analyze.html?d=lingva.ml)                       |
-| [translate.igna.wtf](https://translate.igna.wtf/)                           | [Vercel](https://vercel.com/)             | [Let's Encrypt](https://www.ssllabs.com/ssltest/analyze.html?d=translate.igna.wtf)              |
-| [translate.plausibility.cloud](https://translate.plausibility.cloud/)       | [Hetzner](https://hetzner.com/)           | [Let's Encrypt](https://www.ssllabs.com/ssltest/analyze.html?d=translate.plausibility.cloud)    |
-| [lingva.lunar.icu](https://lingva.lunar.icu/)                               | [Lansol](https://lansol.de/)              | [Cloudflare](https://www.ssllabs.com/ssltest/analyze.html?d=lingva.lunar.icu)                   |
-| [translate.projectsegfau.lt](https://translate.projectsegfau.lt/)           | Self-hosted                               | [Let's Encrypt](https://www.ssllabs.com/ssltest/analyze.html?d=translate.projectsegfau.lt)      |
-| [translate.dr460nf1r3.org](https://translate.dr460nf1r3.org/)               | [Netcup](https://netcup.eu/)              | [Cloudflare](https://www.ssllabs.com/ssltest/analyze.html?d=translate.dr460nf1r3.org)           |
-| [lingva.garudalinux.org](https://lingva.garudalinux.org/)                   | [Hetzner](https://hetzner.com/)           | [Cloudflare](https://www.ssllabs.com/ssltest/analyze.html?d=lingva.garudalinux.org)             |
-| [translate.jae.fi](https://translate.jae.fi/)                               | Self-hosted                               | [Let's Encrypt](https://www.ssllabs.com/ssltest/analyze.html?d=translate.jae.fi)                |
+| Environment variable | Docker default | Description |
+| --- | --- | --- |
+| `site_domain` | — | Public domain for canonical URLs and metadata. Alias `NEXT_PUBLIC_SITE_DOMAIN`. |
+| `force_default_theme` | System preference | `light` or `dark`. Alias `NEXT_PUBLIC_FORCE_DEFAULT_THEME`. |
+| `default_source_lang` | `auto` | Initial source language. Alias `NEXT_PUBLIC_DEFAULT_SOURCE_LANG`. |
+| `default_target_lang` | `en` | Initial target language. Alias `NEXT_PUBLIC_DEFAULT_TARGET_LANG`. |
+| `PORT` | `3000` | Internal HTTP port. Adjust the container-side port mapping accordingly. |
+| `LINGVA_TRANSLATION_PROVIDER` | `libretranslate` | `libretranslate`, `google-cloud` or `google-scraper`. |
+| `LT_LOAD_ONLY` | All available models | Comma-separated model languages, e.g. `en,fr,de,es`. Applies to the integrated LibreTranslate engine. |
+| `LINGVA_LIBRETRANSLATE_URL` | Integrated engine | Optional URL of an existing LibreTranslate service. The container skips its integrated translation engine when this is set. |
+| `LINGVA_LIBRETRANSLATE_API_KEY` | — | Optional API key for an external LibreTranslate service. |
+| `LIBRETRANSLATE_STARTUP_TIMEOUT` | `3600` | Seconds to wait for the integrated engine to become ready after model preparation. |
+| `LINGVA_GOOGLE_API_KEY` | — | Required for `google-cloud`. |
+| `LINGVA_AUDIO_MODE` | `local` | `local`, `legacy` or `off`. Legacy speech uses the anonymous Google endpoint and may be rate limited; set `LINGVA_ENABLE_LEGACY_AUDIO=true` when using it with a non-legacy translation provider. |
+| `LINGVA_DICTIONARY_MODE` | `local` | `local`, `wiktionary` or `off`. |
+| `LINGVA_DICTIONARY_LANGUAGES` | `en,fr` | Comma-separated local dictionary editions. |
+| `LINGVA_DICTIONARY_DIR` | `/home/libretranslate/.local/share/lingva-dictionaries` | Directory for local dictionary indexes. Keep it on persistent storage. |
 
+### Dictionary modes
+
+Local dictionaries use [Kaikki/Wiktextract](https://kaikki.org/dictionary/rawdata.html) data from the corresponding Wiktionary editions. English uses the compact Simple English edition. The French download is approximately 700 MB compressed; additional editions vary in size. Supported local editions are `cs,de,el,en,es,fr,id,it,ja,ko,ms,nl,pl,pt,ru,th,tr,vi,zh`.
+
+The online mode queries English Wiktionary for short terms (up to three words), can return English glosses for many source languages, and requires internet access. Dictionary metadata depends on the available entry. The application includes source and license attribution, and dictionary data retains its source license. Frequency `0` indicates unavailable frequency information.
 
 ## Public APIs
 
-Nearly all the *Lingva* instances should supply a pair of public developer APIs: a RESTful one and a GraphQL one.
-
-*Note: both APIs return the translation audio as a `Uint8Array` (served as `number[]` in JSON and `[Int]` in GraphQL) with the contents of the audio buffer.*
+Both APIs use the instance's configured provider, audio mode and dictionary mode. Examples assume `http://localhost:3000`.
 
 ### REST API v1
 
-+ GET `/api/v1/:source/:target/:query`
-```typescript
-{
-    translation: string
-    info?: TranslationInfo
-}
+All endpoints below use `GET`. Encode text in the URL with `encodeURIComponent` or an equivalent URI encoder.
+
+| Endpoint | Response |
+| --- | --- |
+| `/api/v1/:source/:target/:query` | `{ "translation": "...", "info": { ... } }`; `info` is optional. Use `auto` for source detection. |
+| `/api/v1/audio/:lang/:query` | `{ "audio": [...] }`; a JSON array of audio bytes (MP3 or WAV for local audio). |
+| `/api/v1/languages` | `{ "languages": [{ "code": "fr", "name": "French" }, ...] }` |
+| `/api/v1/languages/source` | Supported source languages. |
+| `/api/v1/languages/target` | Supported target languages. |
+
+```sh
+curl 'http://localhost:3000/api/v1/auto/en/je%20t%27aime'
+curl 'http://localhost:3000/api/v1/audio/fr/Bonjour'
+curl 'http://localhost:3000/api/v1/languages/target'
 ```
 
-+ GET `/api/v1/audio/:lang/:query`
-```typescript
-{
-    audio: number[]
-}
-```
-
-+ GET `/api/v1/languages/?:(source|target)`
-```typescript
-{
-    languages: [
-        {
-            code: string,
-            name: string
-        }
-    ]
-}
-```
-
-In addition, every endpoint can return an error message with the following structure instead.
-```typescript
-{
-    error: string
-}
-```
+Translation `info` can include `detectedSource`, `typo`, `pronunciation`, `definitions`, `examples`, `similar`, `extraTranslations` and `dictionary` data. Errors return an `error` string with an HTTP status, such as `400` for invalid arguments, `404` for an unknown path, `405` for an unsupported method, `503` for unavailable translation provider or language list, and `500` for unavailable audio.
 
 ### GraphQL API
 
-+ `/api/graphql`
+Send GraphQL queries to `/api/graphql` with a JSON POST body containing the `query` string. For example, the following query requests a translation, detected language and available dictionary information.
+
 ```graphql
 query {
-    translation(source: String target: String query: String!) {
-        source: {
-            lang: {
-                code: String!
-                name: String!
-            }
-            text: String!
-            audio: [Int]!
-            detected: {
-                code: String
-                name: String
-            }
-            typo: String
-            pronunciation: String
-            definitions: {
-                type: String
-                list: {
-                    definition: String
-                    example: String
-                    field: String
-                    synonyms: [String]
-                }
-            }
-            examples: [String]
-            similar: [String]
-        }
-        target: {
-            lang: {
-                code: String!
-                name: String!
-            }
-            text: String!
-            audio: [Int]!
-            pronunciation: String
-            extraTranslations: {
-                type: String
-                list: {
-                    word: String
-                    article: String
-                    frequency: Int
-                    meanings: [String]
-                }
-            }
-        }
+  translation(source: "auto", target: "en", query: "je t'aime") {
+    source {
+      lang { code name }
+      detected { code name }
+      pronunciation
+      definitions { type list { definition example field synonyms } }
+      examples
+      similar
+      dictionary { provider source license language }
     }
-    audio(lang: String! query: String!) {
-        lang: {
-            code: String!
-            name: String!
-        }
-        text: String!
-        audio: [Int]!
+    target {
+      lang { code name }
+      text
+      pronunciation
+      extraTranslations { type list { word article frequency meanings } }
     }
-    languages(type: SOURCE|TARGET) {
-        code: String!
-        name: String!
-    }
+  }
 }
 ```
 
+Audio and languages can be requested separately.
+
+```graphql
+query {
+  audio(lang: "fr", query: "Bonjour") { lang { code name } audio }
+  languages(type: TARGET) { code name }
+}
+```
+
+`SOURCE` and `TARGET` filter the language list. Omit the argument to list all available languages. The translation's `source` and `target` also expose an `audio` field when pronunciation is needed. The schema is defined in [pages/api/graphql.ts](./pages/api/graphql.ts).
+
+## Development
+
+For application development, use Node.js 22 and Yarn Classic. The application includes the compiled Lingva Scraper 1.3.2 package in `vendor/`.
+
+```sh
+yarn install --frozen-lockfile
+yarn test --runInBand
+yarn build
+```
+
+Explicitly set `LINGVA_TRANSLATION_PROVIDER` and its required configuration in your server environment before running `yarn dev` or `yarn start`. For a standalone Node.js installation, provide an external LibreTranslate service or Google Cloud API key, and install eSpeak NG, LAME and Python 3 as needed for local speech and dictionaries. The Docker image includes these system dependencies and the integrated LibreTranslate engine.
+
+The [Docker workflow](./.github/workflows/docker.yml) tests the UI, translation, language detection, audio and dictionary modes before publishing release images. See [VERSIONS.md](./VERSIONS.md) for the version history and published image digests.
 
 ## Related projects
 
-+ [Lingva Scraper](https://github.com/Thana-Teros/lingva-scraper) - fork of the upstream scraper with support for LibreTranslate and Google Cloud
++ [Lingva Scraper](https://github.com/Thana-Teros/lingva-scraper) - Translation, pronunciation and dictionary library used by this fork
 + [SimplyTranslate](https://codeberg.org/SimpleWeb/SimplyTranslate-Web) - Very simple translation front-end with multi-engine support
 + [LibreTranslate](https://github.com/LibreTranslate/LibreTranslate) - FOSS translation service that uses the open [Argos](https://github.com/argosopentech/argos-translate) engine
 + [Lentil for Android](https://github.com/yaxarat/lingvaandroid) - Unofficial native client for Android that uses Lingva's public API
@@ -255,7 +227,7 @@ query {
 
 ## Contributors
 
-Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+Maintained since 2026 by [Thana-Teros](https://github.com/Thana-Teros). Thanks to the original contributors ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
@@ -280,5 +252,8 @@ This project follows the [all-contributors](https://github.com/all-contributors/
 
 [![](https://www.gnu.org/graphics/agplv3-with-text-162x68.png)](https://www.gnu.org/licenses/agpl-3.0.html)
 
-Copyright © 2021 [thedaviddelta](https://github.com/thedaviddelta) & contributors.  
+Copyright © 2026 [Thana-Teros](https://github.com/Thana-Teros) & contributors.
+
+Original copyright © 2021 [thedaviddelta](https://github.com/thedaviddelta) & contributors.
+
 This project is [GNU AGPLv3](./LICENSE) licensed.
