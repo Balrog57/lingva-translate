@@ -67,7 +67,7 @@ services:
 
   lingva:
     container_name: lingva
-    image: ghcr.io/thanateros/lingva-translate:latest
+    image: ghcr.io/thana-teros/lingva-translate:latest
     restart: unless-stopped
     environment:
       - site_domain=lingva.ml
