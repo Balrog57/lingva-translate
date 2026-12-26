@@ -1,5 +1,11 @@
 # Versions
 
+## 0.2.1
+
+- Repair ownership of the dedicated LibreTranslate model volume at container startup and drop privileges before starting the application and translation engine.
+- Test a root-owned named volume and verify that the application runs as an unprivileged user.
+- The exact prior image remains archived under `ghcr.io/thanateros/lingva-translate:0.2.0` with its recorded digest below.
+
 ## 0.2.0 (initial fork release)
 
 - Use Lingva Scraper 1.2.0 with LibreTranslate and Google Cloud Translation Basic, selected by Docker environment variable.

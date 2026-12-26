@@ -1,6 +1,19 @@
 #!/bin/bash
 set -euo pipefail
 
+# Docker volumes may be provisioned with root ownership by the host. Prepare only
+# the dedicated model directory, then run both services as the unprivileged user.
+model_dir=/home/libretranslate/.local
+if [[ "$(id -u)" == 0 ]]; then
+    if [[ "$LINGVA_TRANSLATION_PROVIDER" == libretranslate && -z "${LINGVA_LIBRETRANSLATE_URL:-}" ]]; then
+        if ! mkdir -p "$model_dir" || ! find "$model_dir" -xdev \( ! -uid 1032 -o ! -gid 1032 \) -exec chown -h 1032:1032 '{}' +; then
+            echo "Cannot initialize the LibreTranslate model volume at $model_dir (required UID/GID 1032:1032)." >&2
+            exit 1
+        fi
+    fi
+    exec gosu libretranslate "$0" "$@"
+fi
+
 engine_pid=""
 app_pid=""
 cleanup() {
@@ -19,6 +32,10 @@ export NEXT_PUBLIC_DEFAULT_TARGET_LANG="${default_target_lang:-${NEXT_PUBLIC_DEF
 case "$LINGVA_TRANSLATION_PROVIDER" in
     libretranslate)
         if [[ -z "${LINGVA_LIBRETRANSLATE_URL:-}" ]]; then
+            if ! mkdir -p "$model_dir/share" "$model_dir/cache" || [[ ! -w "$model_dir/share" || ! -w "$model_dir/cache" ]]; then
+                echo "LibreTranslate model volume is not writable by UID $(id -u). Check volume permissions at $model_dir." >&2
+                exit 1
+            fi
             # Use a private loopback address; only the Lingva port is publicly served.
             export LT_HOST=127.0.0.2 LT_PORT=5000 LT_THREADS="${LT_THREADS:-1}"
             export LINGVA_LIBRETRANSLATE_URL="http://127.0.0.2:5000"
@@ -27,7 +44,7 @@ case "$LINGVA_TRANSLATION_PROVIDER" in
             engine_pid=$!
             echo "Waiting for local LibreTranslate (initial model downloads can take time)..."
             deadline=$((SECONDS + ${LIBRETRANSLATE_STARTUP_TIMEOUT:-3600}))
-            until curl --noproxy '*' -fsS --max-time 3 "$LINGVA_LIBRETRANSLATE_URL/languages" >/dev/null; do
+            until curl --noproxy '*' -fsS --max-time 3 "$LINGVA_LIBRETRANSLATE_URL/languages" >/dev/null 2>&1; do
                 if ! kill -0 "$engine_pid" 2>/dev/null || (( SECONDS >= deadline )); then
                     echo "Local LibreTranslate failed to become ready" >&2
                     exit 1

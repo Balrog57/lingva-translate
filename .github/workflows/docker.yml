@@ -21,12 +21,16 @@ jobs:
         run: docker run --rm -e NODE_ENV=test --entrypoint node lingva-under-test node_modules/jest/bin/jest.js --runInBand --silent
       - name: Test UI and actual LibreTranslate translations
         run: |
-          docker run -d --name lingva-test -p 127.0.0.1:3000:3000 -e site_domain=localhost -e LT_LOAD_ONLY=en,fr,de,es lingva-under-test
+          docker volume create lingva-test-models
+          docker run --rm -v lingva-test-models:/models --entrypoint /bin/sh lingva-under-test -c 'chown root:root /models && chmod 755 /models && mkdir -p /models/share && chown root:root /models/share && chmod 700 /models/share'
+          docker run -d --name lingva-test -p 127.0.0.1:3000:3000 -v lingva-test-models:/home/libretranslate/.local -e site_domain=localhost -e LT_LOAD_ONLY=en,fr,de,es lingva-under-test
           for i in $(seq 1 240); do
             if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
             if [ "$(docker inspect -f '{{.State.Running}}' lingva-test)" != true ]; then exit 1; fi
             sleep 5
           done
+          test "$(docker exec lingva-test stat -c %u:%g /home/libretranslate/.local/share)" = 1032:1032
+          docker top lingva-test -eo uid,args | grep -E '^ *1032 +.*next'
           curl -fsS http://127.0.0.1:3000/api/v1/languages/target | jq -e '.languages | map(.code) | contains(["en", "fr", "de", "es"])'
           curl -fsS http://127.0.0.1:3000/api/v1/en/fr/Hello | jq -e '.translation | test("bonjour|salut"; "i")'
           curl -fsS http://127.0.0.1:3000/api/v1/auto/en/Bonjour%20tout%20le%20monde | jq -e '.translation != "Bonjour tout le monde" and .info.detectedSource == "fr"'

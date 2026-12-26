@@ -7,14 +7,12 @@ RUN yarn install --frozen-lockfile --non-interactive
 
 FROM libretranslate/libretranslate:v1.11.0
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends curl tini libstdc++6 libatomic1 ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl tini gosu libstdc++6 libatomic1 ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=deps /usr/local/bin/node /usr/local/bin/node
 WORKDIR /opt/lingva
 COPY --chown=1032:1032 . .
 COPY --from=deps --chown=1032:1032 /opt/lingva/node_modules ./node_modules
 RUN chmod +x scripts/start-docker.sh && chown 1032:1032 /opt/lingva
-USER libretranslate
-
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 LINGVA_TRANSLATION_PROVIDER=libretranslate
 LABEL org.opencontainers.image.source="https://github.com/Thana-Teros/lingva-translate"
 EXPOSE 3000
