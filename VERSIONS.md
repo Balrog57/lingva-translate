@@ -1,5 +1,10 @@
 # Versions
 
+## 0.2.2
+
+- Restore the LibreTranslate home directory after dropping root privileges, so Argos uses the prepared model volume instead of the service account's `/nonexistent` home.
+- The 0.2.1 container was not published because the mounted-volume test caught this startup error. The last published exact image is 0.2.0, retained under its original version tag and digest.
+
 ## 0.2.1
 
 - Repair ownership of the dedicated LibreTranslate model volume at container startup and drop privileges before starting the application and translation engine.

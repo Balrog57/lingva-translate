@@ -13,6 +13,8 @@ if [[ "$(id -u)" == 0 ]]; then
     fi
     exec gosu libretranslate "$0" "$@"
 fi
+# The upstream service account has /nonexistent in /etc/passwd; gosu resets HOME.
+export HOME=/home/libretranslate
 
 engine_pid=""
 app_pid=""
