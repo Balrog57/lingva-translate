@@ -258,7 +258,7 @@ const Page: NextPage<Props> = (props) => {
                         pronunciation={pronunciation.translation}
                     />
                 </Stack>
-                {props.type === ResponseType.SUCCESS && props.info && !isLoading && <DictionaryDetails info={props.info} />}
+                {props.type === ResponseType.SUCCESS && props.info && <DictionaryDetails info={props.info} />}
             </VStack>
         </>
     );

@@ -1,5 +1,11 @@
 # Versions
 
+## 0.3.2
+
+- Add the local TinyLD consensus for unambiguous short phrases through Lingva Scraper 1.3.2 and retain native detection for other cases.
+- Render available dictionary data on the server as well as in the hydrated interface.
+- The 0.3.1 container passed model repair but was withheld by the exact short-French-phrase regression test. The last published image before 0.3.2 remains 0.2.2, preserved by tag and digest below.
+
 ## 0.3.1
 
 - Repair incomplete existing translation model volumes at every startup, prioritize French-English models, and refuse to start without configured language support.

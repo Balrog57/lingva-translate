@@ -35,8 +35,12 @@ jobs:
           curl -fsS http://127.0.0.1:3000/api/v1/languages/target | jq -e '.languages | map(.code) | contains(["en", "fr", "de", "es"])'
           curl -fsS http://127.0.0.1:3000/api/v1/en/fr/Hello | jq -e '.translation | test("bonjour|salut"; "i")'
           curl -fsS http://127.0.0.1:3000/api/v1/auto/en/Bonjour%20tout%20le%20monde | jq -e '.translation != "Bonjour tout le monde" and .info.detectedSource == "fr"'
-          curl -fsS 'http://127.0.0.1:3000/api/v1/auto/en/je%20t%27aime' | jq -e '.info.detectedSource == "fr" and (.translation | test("i love you|i like you"; "i"))'
-          curl -fsS 'http://127.0.0.1:3000/api/v1/fr/en/je%20t%27aime' | jq -e '.translation | test("i love you|i like you"; "i")'
+          curl -fsS 'http://127.0.0.1:3000/api/v1/auto/en/je%20t%27aime' -o /tmp/lingva-auto.json
+          jq '{translation, detectedSource:.info.detectedSource}' /tmp/lingva-auto.json
+          jq -e '.info.detectedSource == "fr" and (.translation | test("i love you|i like you"; "i"))' /tmp/lingva-auto.json
+          curl -fsS 'http://127.0.0.1:3000/api/v1/fr/en/je%20t%27aime' -o /tmp/lingva-manual.json
+          jq '{translation}' /tmp/lingva-manual.json
+          jq -e '.translation | test("i love you|i like you"; "i")' /tmp/lingva-manual.json
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"query":"{ translation(source: \"en\", target: \"fr\", query: \"Hello\") { target { text } } }"}' http://127.0.0.1:3000/api/graphql | jq -e '.data.translation.target.text | test("bonjour|salut"; "i")'
           curl -fsS -A Googlebot http://127.0.0.1:3000/en/fr/Hello -o /tmp/lingva-translation.html
           grep -Eiq 'bonjour|salut' /tmp/lingva-translation.html
