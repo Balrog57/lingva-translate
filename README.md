@@ -56,7 +56,7 @@ Optionally, there are other environment variables available:
 
 ### Docker
 
-The fork's Docker image is distributed through [GitHub Container Registry](https://github.com/Thana-Teros/lingva-translate/pkgs/container/lingva-translate). The single-container deployment, port 3000, and existing configuration variables remain available. LibreTranslate starts internally only in local mode.
+The fork's Docker image is distributed through [GitHub Container Registry](https://github.com/users/Thana-Teros/packages/container/package/lingva-translate). The single-container deployment, port 3000, and existing configuration variables remain available. LibreTranslate starts internally only in local mode. Pin `ghcr.io/thanateros/lingva-translate:0.2.0` for the first tested release; `latest` tracks releases.
 
 #### Docker Compose:
 

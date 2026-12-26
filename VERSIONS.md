@@ -7,4 +7,10 @@
 - Report provider errors and show the actual installed LibreTranslate languages.
 - Build and smoke-test the Docker image through GitHub Actions before publishing to GHCR.
 
+Published image: `ghcr.io/thanateros/lingva-translate:0.2.0` (also `latest`).
+
+Manifest digest: `sha256:f82ae3a27d967c1f577e5653553515e8de07c6f85ed9dfd60b3e067600269f8c` (Linux amd64 image plus build provenance). Both tags were verified through the public registry.
+
+[GitHub Actions run 51967083176, attempt 2](https://github.com/Thana-Teros/lingva-translate/actions/runs/51967083176/attempts/2) passed the image build, 15 UI unit tests, actual LibreTranslate translations through the REST API, GraphQL and the rendered UI, and the image push. The Google Cloud provider passed simulated API regression tests; a real Google Cloud key was not available to test live translation.
+
 The upstream 0.1.0 application had no Git version tag or release in the original repository. This fork did not replace any previously published fork image. The upstream source baseline is commit `0190ea5`; the exact prior deployed Docker image was not available locally for archiving.
