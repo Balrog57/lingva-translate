@@ -6,6 +6,10 @@
 - Render available dictionary data on the server as well as in the hydrated interface.
 - The 0.3.1 container passed model repair but was withheld by the exact short-French-phrase regression test. The last published image before 0.3.2 remains 0.2.2, preserved by tag and digest below.
 
+Published image: `ghcr.io/thana-teros/lingva-translate:0.3.2` (also `latest`). Verified public registry digest: `sha256:dfbc61e75e112ca0247a9e573b4757144247558fa547bf2c8ae0afd3d7377868`.
+
+[GitHub Actions run 51973316719](https://github.com/Thana-Teros/lingva-translate/actions/runs/51973316719) passed the root-owned incomplete volume recovery, 16 UI tests, French auto-detection and explicit translation of `je t'aime` to `i love you`, a decodable French MP3, a real local dictionary index, the live Wiktionary mode, REST/GraphQL/UI checks and public image push. The local integration test uses the compact English dictionary; the full French dictionary is prepared independently at runtime when configured.
+
 ## 0.3.1
 
 - Repair incomplete existing translation model volumes at every startup, prioritize French-English models, and refuse to start without configured language support.
