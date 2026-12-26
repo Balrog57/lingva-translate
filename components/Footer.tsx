@@ -20,7 +20,7 @@ const Footer: FC<Props> = (props) => (
         {...props}
     >
         <Link href="https://github.com/Thana-Teros/lingva-translate/blob/main/LICENSE" isExternal={true}>
-            <Text as="span">&#169; 2021 thedaviddelta & contributors</Text>
+            <Text as="span">&#169; 2026 Thana-Teros & contributors · Original &#169; 2021 thedaviddelta & contributors</Text>
         </Link>
         <Text as="span" display={["none", null, "unset"]}>·</Text>
         <Link href="https://www.gnu.org/licenses/agpl-3.0.html" isExternal={true}>

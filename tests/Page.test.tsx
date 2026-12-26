@@ -24,7 +24,8 @@ it("loads the layout correctly", async () => {
     expect(await screen.findByRole("img", { name: /logo/i })).toBeVisible();
     expect(screen.getByRole("button", { name: /toggle color mode/i })).toBeEnabled();
     expect(screen.getByRole("link", { name: /github/i })).toBeEnabled();
-    expect(screen.getByText(/\xA9/)).toBeVisible();
+    expect(screen.getByText(/\xA9 2026 Thana-Teros & contributors/)).toBeVisible();
+    expect(screen.getByText(/Original \xA9 2021 thedaviddelta & contributors/)).toBeVisible();
 });
 
 it("switches the page on translate button click", async () => {

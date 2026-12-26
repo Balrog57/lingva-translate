@@ -1,5 +1,10 @@
 # Versions
 
+## 0.3.3
+
+- Update the application footer with the 2026 Thana-Teros fork credit, preserving the original 2021 author credit and license link.
+- Retain the exact previously published `0.3.2` image under its original version tag and recorded digest below.
+
 ## 0.3.2
 
 - Add the local TinyLD consensus for unambiguous short phrases through Lingva Scraper 1.3.2 and retain native detection for other cases.
