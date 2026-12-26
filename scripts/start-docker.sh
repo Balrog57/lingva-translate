@@ -45,6 +45,10 @@ case "$LINGVA_TRANSLATION_PROVIDER" in
             export LT_HOST=127.0.0.2 LT_PORT=5000 LT_THREADS="${LT_THREADS:-1}"
             export LINGVA_LIBRETRANSLATE_URL="http://127.0.0.2:5000"
             export NO_PROXY="${NO_PROXY:+$NO_PROXY,}127.0.0.2,127.0.0.1,localhost"
+            export ARGOS_CHUNK_TYPE="${ARGOS_CHUNK_TYPE:-MINISBD}"
+            # Existing volumes can contain only some models. The upstream boot
+            # skips installation when any two packages are already installed.
+            /app/venv/bin/python /opt/lingva/scripts/prepare-libretranslate.py
             /app/scripts/entrypoint.sh &
             engine_pid=$!
             echo "Waiting for local LibreTranslate (initial model downloads can take time)..."
@@ -56,6 +60,7 @@ case "$LINGVA_TRANSLATION_PROVIDER" in
                 fi
                 sleep 5
             done
+            curl --noproxy '*' -fsS --max-time 10 "$LINGVA_LIBRETRANSLATE_URL/languages" | /app/venv/bin/python /opt/lingva/scripts/prepare-libretranslate.py verify
         fi
         ;;
     google-cloud)

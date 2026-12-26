@@ -22,8 +22,9 @@ jobs:
       - name: Test UI and actual LibreTranslate translations
         run: |
           docker volume create lingva-test-models
-          docker run --rm -v lingva-test-models:/models --entrypoint /bin/sh lingva-under-test -c 'chown root:root /models && chmod 755 /models && mkdir -p /models/share && chown root:root /models/share && chmod 700 /models/share'
-          docker run -d --name lingva-test -p 127.0.0.1:3000:3000 -v lingva-test-models:/home/libretranslate/.local -e site_domain=localhost -e LT_LOAD_ONLY=en,fr,de,es -e LINGVA_DICTIONARY_MODE=local -e LINGVA_DICTIONARY_LANGUAGES=en lingva-under-test
+          # Reproduce a persistent volume with existing models but no French.
+          docker run --rm -v lingva-test-models:/home/libretranslate/.local --entrypoint /bin/sh lingva-under-test -c 'chown 1032:1032 /home/libretranslate/.local && gosu libretranslate env HOME=/home/libretranslate LT_LOAD_ONLY=en,de /app/venv/bin/python /opt/lingva/scripts/prepare-libretranslate.py && chown root:root /home/libretranslate/.local /home/libretranslate/.local/share && chmod 700 /home/libretranslate/.local/share'
+          docker run -d --name lingva-test -p 127.0.0.1:3000:3000 -v lingva-test-models:/home/libretranslate/.local -e site_domain=localhost -e default_target_lang=fr -e LT_LOAD_ONLY=en,fr,de,es -e LINGVA_DICTIONARY_MODE=local -e LINGVA_DICTIONARY_LANGUAGES=en lingva-under-test
           for i in $(seq 1 240); do
             if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
             if [ "$(docker inspect -f '{{.State.Running}}' lingva-test)" != true ]; then exit 1; fi
@@ -34,6 +35,8 @@ jobs:
           curl -fsS http://127.0.0.1:3000/api/v1/languages/target | jq -e '.languages | map(.code) | contains(["en", "fr", "de", "es"])'
           curl -fsS http://127.0.0.1:3000/api/v1/en/fr/Hello | jq -e '.translation | test("bonjour|salut"; "i")'
           curl -fsS http://127.0.0.1:3000/api/v1/auto/en/Bonjour%20tout%20le%20monde | jq -e '.translation != "Bonjour tout le monde" and .info.detectedSource == "fr"'
+          curl -fsS 'http://127.0.0.1:3000/api/v1/auto/en/je%20t%27aime' | jq -e '.info.detectedSource == "fr" and (.translation | test("i love you|i like you"; "i"))'
+          curl -fsS 'http://127.0.0.1:3000/api/v1/fr/en/je%20t%27aime' | jq -e '.translation | test("i love you|i like you"; "i")'
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"query":"{ translation(source: \"en\", target: \"fr\", query: \"Hello\") { target { text } } }"}' http://127.0.0.1:3000/api/graphql | jq -e '.data.translation.target.text | test("bonjour|salut"; "i")'
           curl -fsS -A Googlebot http://127.0.0.1:3000/en/fr/Hello -o /tmp/lingva-translation.html
           grep -Eiq 'bonjour|salut' /tmp/lingva-translation.html
@@ -47,7 +50,9 @@ jobs:
           curl -fsS http://127.0.0.1:3000/api/v1/audio/fr/Bonjour -o /tmp/lingva-audio.json
           jq -e '.audio | length > 1000' /tmp/lingva-audio.json
           node -e 'const fs=require("fs");fs.writeFileSync("/tmp/lingva-audio.mp3",Buffer.from(JSON.parse(fs.readFileSync("/tmp/lingva-audio.json")).audio))'
-          docker exec -i lingva-test lame --quiet --decode - - < /tmp/lingva-audio.mp3 > /tmp/lingva-audio.wav
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          ffmpeg -v error -y -i /tmp/lingva-audio.mp3 /tmp/lingva-audio.wav
+          ffprobe -v error -show_entries format=format_name,duration -of json /tmp/lingva-audio.mp3
           test "$(wc -c < /tmp/lingva-audio.wav)" -gt 1000
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"query":"{ translation(source: \"en\", target: \"fr\", query: \"happy\") { source { dictionary { provider source } definitions { type list { definition } } audio } target { audio } } }"}' http://127.0.0.1:3000/api/graphql | jq -e '.data.translation.source.dictionary.provider == "local" and (.data.translation.source.audio | length > 1000) and (.data.translation.target.audio | length > 1000)'
           curl -fsS -A Googlebot http://127.0.0.1:3000/en/fr/happy -o /tmp/lingva-dictionary.html

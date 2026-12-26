@@ -1,5 +1,12 @@
 # Versions
 
+## 0.3.1
+
+- Repair incomplete existing translation model volumes at every startup, prioritize French-English models, and refuse to start without configured language support.
+- Check the actual available language set and flag zero-confidence auto-detection; verify `je t'aime` translates into English with both detection and explicit French.
+- Use Lingva Scraper 1.3.1 and validate dictionary/audio functionality with both modes in Docker.
+- The 0.3.0 image was not published because its audio decoding smoke test failed. The last published prior image 0.2.2 remains preserved at its version tag and digest below.
+
 ## 0.3.0
 
 - Restore locally generated speech and make dictionary entries visible in the UI and REST/GraphQL APIs.

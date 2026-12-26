@@ -38,7 +38,7 @@ The original anonymous Google Translate endpoint can return HTTP 429 or CAPTCHA 
 | --- | --- |
 | `LINGVA_TRANSLATION_PROVIDER` | `libretranslate` (default Docker mode), `google-cloud`, or `google-scraper` (legacy, may be rate limited) |
 | `LINGVA_GOOGLE_API_KEY` | Required for `google-cloud`. Enable [Cloud Translation Basic](https://cloud.google.com/translate/docs/setup) for the Google Cloud project and restrict the key to the Translation API. Keep it server-side. |
-| `LT_LOAD_ONLY` | Optional comma-separated LibreTranslate model languages such as `en,fr,de,es`. Leave unset to install every available model automatically. |
+| `LT_LOAD_ONLY` | Optional comma-separated LibreTranslate model languages such as `en,fr,de,es`. Leave unset to install every available model automatically, prioritizing both French-English directions and configured default languages. Missing models in existing volumes are retried at startup. |
 | `LINGVA_LIBRETRANSLATE_URL` | Optional external self-hosted LibreTranslate base URL. If unset, Docker runs its integrated engine on a private loopback address. |
 | `LINGVA_LIBRETRANSLATE_API_KEY` | Optional authentication key for an external LibreTranslate service. |
 | `LINGVA_AUDIO_MODE` | `local` (default) uses eSpeak NG to synthesize speech offline; `legacy` selects the old Google speech scraper, and `off` disables speech. |
@@ -61,7 +61,7 @@ Optionally, there are other environment variables available:
 
 ### Docker
 
-The fork's Docker image is distributed through [GitHub Container Registry](https://github.com/users/Thana-Teros/packages/container/package/lingva-translate). The single-container deployment, port 3000, and existing configuration variables remain available. LibreTranslate starts internally only in local mode. Pin `ghcr.io/thana-teros/lingva-translate:0.3.0` for this version; `latest` tracks releases.
+The fork's Docker image is distributed through [GitHub Container Registry](https://github.com/users/Thana-Teros/packages/container/package/lingva-translate). The single-container deployment, port 3000, and existing configuration variables remain available. LibreTranslate starts internally only in local mode. Pin `ghcr.io/thana-teros/lingva-translate:0.3.1` for this version; `latest` tracks releases. The first startup with all models may take substantial time; the logs show missing model downloads and language readiness. A partially populated volume is repaired, and Lingva does not start if the configured essential languages are unavailable.
 
 #### Docker Compose:
 
