@@ -67,7 +67,7 @@ services:
 
   lingva:
     container_name: lingva
-    image: ghcr.io/thanateros/lingva-translate:latest
+    image: ghcr.io/thana-teros/lingva-translate:latest
     restart: unless-stopped
     environment:
       - site_domain=lingva.ml
@@ -99,7 +99,7 @@ For Google Cloud, change the provider and supply the key in your deployment envi
 #### Docker Run
 
 ```bash
-docker run -p 3000:3000 -e site_domain=lingva.ml -e force_default_theme=light -e default_source_lang=auto -e default_target_lang=en -e LINGVA_TRANSLATION_PROVIDER=libretranslate -v lingva-models:/home/libretranslate/.local ghcr.io/thanateros/lingva-translate:latest
+docker run -p 3000:3000 -e site_domain=lingva.ml -e force_default_theme=light -e default_source_lang=auto -e default_target_lang=en -e LINGVA_TRANSLATION_PROVIDER=libretranslate -v lingva-models:/home/libretranslate/.local ghcr.io/thana-teros/lingva-translate:latest
 ```
 
 ### Vercel
