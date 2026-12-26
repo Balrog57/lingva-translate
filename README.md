@@ -30,6 +30,21 @@ For this purpose, *Lingva* is built, among others, with the following Open Sourc
 
 ## Deployment
 
+### Translation providers in this fork
+
+The original anonymous Google Translate endpoint can return HTTP 429 or CAPTCHA pages. This fork supports two independent providers through `LINGVA_TRANSLATION_PROVIDER`. The same Lingva interface and REST/GraphQL translation endpoints are used with either provider.
+
+| Variable | Value / purpose |
+| --- | --- |
+| `LINGVA_TRANSLATION_PROVIDER` | `libretranslate` (default Docker mode), `google-cloud`, or `google-scraper` (legacy, may be rate limited) |
+| `LINGVA_GOOGLE_API_KEY` | Required for `google-cloud`. Enable [Cloud Translation Basic](https://cloud.google.com/translate/docs/setup) for the Google Cloud project and restrict the key to the Translation API. Keep it server-side. |
+| `LT_LOAD_ONLY` | Optional comma-separated LibreTranslate model languages such as `en,fr,de,es`. Leave unset to install every available model automatically. |
+| `LINGVA_LIBRETRANSLATE_URL` | Optional external self-hosted LibreTranslate base URL. If unset, Docker runs its integrated engine on a private loopback address. |
+| `LINGVA_LIBRETRANSLATE_API_KEY` | Optional authentication key for an external LibreTranslate service. |
+| `LINGVA_ENABLE_LEGACY_AUDIO` | `true` allows the old Google speech scraper in the new modes. It can be rate limited. |
+
+LibreTranslate translates locally without an API key or a per-request bill. Initial model downloads may be large and take a long time. Use a model volume to preserve them when replacing the container. Only installed languages are shown in the language selector. Google Cloud runs remotely and requires no local models; its [pricing and quotas](https://cloud.google.com/translate/pricing) apply. These modes support translated text and automatic language detection; Google-specific dictionary/pronunciation metadata and audio are unavailable through the new translation APIs. No automatic provider fallback is performed, so a local translation cannot silently be sent to a remote API.
+
 As *Lingva* is a [Next.js](https://nextjs.org/) project you can deploy your own instance anywhere Next is supported.
 
 The only requirement is to set an environment variable called `NEXT_PUBLIC_SITE_DOMAIN` with the domain you're deploying the instance under. This is used for the canonical URL and the meta tags.
@@ -41,7 +56,7 @@ Optionally, there are other environment variables available:
 
 ### Docker
 
-An [official Docker image](https://hub.docker.com/r/thedaviddelta/lingva-translate) is available to ease the deployment using Compose, Kubernetes or similar technologies. Remember to also include the environment variables (simplified to `site_domain`, `force_default_theme`, `default_source_lang` and `default_target_lang`) when running the container.
+The fork's Docker image is distributed through [GitHub Container Registry](https://github.com/Thana-Teros/lingva-translate/pkgs/container/lingva-translate). The single-container deployment, port 3000, and existing configuration variables remain available. LibreTranslate starts internally only in local mode.
 
 #### Docker Compose:
 
@@ -52,21 +67,39 @@ services:
 
   lingva:
     container_name: lingva
-    image: thedaviddelta/lingva-translate:latest
+    image: ghcr.io/thanateros/lingva-translate:latest
     restart: unless-stopped
     environment:
       - site_domain=lingva.ml
       - force_default_theme=light
       - default_source_lang=auto
       - default_target_lang=en
+      - LINGVA_TRANSLATION_PROVIDER=libretranslate
     ports:
       - 3000:3000
+    volumes:
+      - lingva-models:/home/libretranslate/.local
+
+volumes:
+  lingva-models:
+```
+
+For Google Cloud, change the provider and supply the key in your deployment environment. The model volume becomes optional and no models are downloaded in this mode.
+
+```yaml
+    environment:
+      - site_domain=lingva.ml
+      - force_default_theme=light
+      - default_source_lang=auto
+      - default_target_lang=en
+      - LINGVA_TRANSLATION_PROVIDER=google-cloud
+      - LINGVA_GOOGLE_API_KEY=${LINGVA_GOOGLE_API_KEY}
 ```
 
 #### Docker Run
 
 ```bash
-docker run -p 3000:3000 -e site_domain=lingva.ml -e force_default_theme=light -e default_source_lang=auto -e default_target_lang=en thedaviddelta/lingva-translate:latest
+docker run -p 3000:3000 -e site_domain=lingva.ml -e force_default_theme=light -e default_source_lang=auto -e default_target_lang=en -e LINGVA_TRANSLATION_PROVIDER=libretranslate -v lingva-models:/home/libretranslate/.local ghcr.io/thanateros/lingva-translate:latest
 ```
 
 ### Vercel
@@ -202,7 +235,7 @@ query {
 
 ## Related projects
 
-+ [Lingva Scraper](https://github.com/thedaviddelta/lingva-scraper) - Google Translate scraper built and maintained specifically for this project
++ [Lingva Scraper](https://github.com/Thana-Teros/lingva-scraper) - fork of the upstream scraper with support for LibreTranslate and Google Cloud
 + [SimplyTranslate](https://codeberg.org/SimpleWeb/SimplyTranslate-Web) - Very simple translation front-end with multi-engine support
 + [LibreTranslate](https://github.com/LibreTranslate/LibreTranslate) - FOSS translation service that uses the open [Argos](https://github.com/argosopentech/argos-translate) engine
 + [Lentil for Android](https://github.com/yaxarat/lingvaandroid) - Unofficial native client for Android that uses Lingva's public API

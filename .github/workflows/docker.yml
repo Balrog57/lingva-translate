@@ -1,0 +1,50 @@
+name: Test and publish Docker image
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t lingva-under-test .
+      - name: Run existing UI unit tests
+        run: docker run --rm -e NODE_ENV=test --entrypoint node lingva-under-test node_modules/jest/bin/jest.js --runInBand --silent
+      - name: Test UI and actual LibreTranslate translations
+        run: |
+          docker run -d --name lingva-test -p 127.0.0.1:3000:3000 -e site_domain=localhost -e LT_LOAD_ONLY=en,fr,de,es lingva-under-test
+          for i in $(seq 1 240); do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' lingva-test)" != true ]; then exit 1; fi
+            sleep 5
+          done
+          curl -fsS http://127.0.0.1:3000/api/v1/languages/target | jq -e '.languages | map(.code) | contains(["en", "fr", "de", "es"])'
+          curl -fsS http://127.0.0.1:3000/api/v1/en/fr/Hello | jq -e '.translation | test("bonjour|salut"; "i")'
+          curl -fsS http://127.0.0.1:3000/api/v1/auto/en/Bonjour%20tout%20le%20monde | jq -e '.translation != "Bonjour tout le monde" and .info.detectedSource == "fr"'
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{"query":"{ translation(source: \"en\", target: \"fr\", query: \"Hello\") { target { text } } }"}' http://127.0.0.1:3000/api/graphql | jq -e '.data.translation.target.text | test("bonjour|salut"; "i")'
+          curl -fsS -A Googlebot http://127.0.0.1:3000/en/fr/Hello -o /tmp/lingva-translation.html
+          grep -Eiq 'bonjour|salut' /tmp/lingva-translation.html
+      - name: Container logs
+        if: always()
+        run: docker logs lingva-test || true
+      - name: Publish tested image
+        if: success()
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          version=$(docker run --rm --entrypoint node lingva-under-test -p 'require("./package.json").version')
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag lingva-under-test "$image:$version"
+          docker tag lingva-under-test "$image:latest"
+          docker push "$image:$version"
+          docker push "$image:latest"

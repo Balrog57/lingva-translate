@@ -3,8 +3,10 @@ import { GetStaticPaths, GetStaticProps, NextPage } from "next";
 import { useRouter } from "next/router";
 import dynamic from "next/dynamic";
 import {
-    getTranslationInfo,
-    getTranslationText,
+    getTranslation,
+    getAvailableLanguages,
+    AvailableLanguages,
+    TranslationProviderError,
     getAudio,
     languageList,
     LanguageType,
@@ -31,7 +33,7 @@ export enum ResponseType {
     HOME
 }
 
-type Props = {
+type Props = ({
     type: ResponseType.SUCCESS,
     translation: string,
     info: TranslationInfo | null,
@@ -54,7 +56,7 @@ type Props = {
     }
 } | {
     type: ResponseType.HOME
-};
+}) & { availableLanguages?: AvailableLanguages };
 
 const Page: NextPage<Props> = (props) => {
     const [
@@ -63,6 +65,7 @@ const Page: NextPage<Props> = (props) => {
     ] = useReducer(langReducer, initialState);
 
     const router = useRouter();
+    const availableLanguages = props.availableLanguages ?? languageList;
 
     const setField = useCallback(<T extends keyof State,>(key: T, value: State[T]) => (
         dispatch({ type: Actions.SET_FIELD, payload: { key, value }})
@@ -111,12 +114,12 @@ const Page: NextPage<Props> = (props) => {
 
             return setAllFields({
                 ...initialState,
-                source: isValidCode(localSource, LanguageType.SOURCE)
+                source: isValidCode(localSource, LanguageType.SOURCE) && !!availableLanguages.source[localSource]
                     ? localSource
-                    : initialState.source,
-                target: isValidCode(localTarget, LanguageType.TARGET)
+                    : availableLanguages.source[initialState.source] ? initialState.source : "auto",
+                target: isValidCode(localTarget, LanguageType.TARGET) && !!availableLanguages.target[localTarget]
                     ? localTarget
-                    : initialState.target,
+                    : availableLanguages.target[initialState.target] ? initialState.target : Object.keys(availableLanguages.target)[0] as LangCode<"target">,
                 isLoading: false
             });
         }
@@ -140,7 +143,7 @@ const Page: NextPage<Props> = (props) => {
                 translation: props.audio.translation ?? undefined
             }
         });
-    }, [props, router, setAllFields]);
+    }, [props, router, setAllFields, availableLanguages]);
 
     useEffect(() => {
         const timeoutId = setTimeout(() => setField("delayedQuery", query), 1000);
@@ -195,7 +198,7 @@ const Page: NextPage<Props> = (props) => {
                         value={source}
                         detectedSource={detectedSource}
                         onChange={e => setLanguage(LanguageType.SOURCE, e.target.value)}
-                        langs={languageList.source}
+                        langs={availableLanguages.source}
                     />
                     <IconButton
                         aria-label="Switch languages"
@@ -210,7 +213,7 @@ const Page: NextPage<Props> = (props) => {
                         aria-label="Target language"
                         value={target}
                         onChange={e => setLanguage(LanguageType.TARGET, e.target.value)}
-                        langs={languageList.target}
+                        langs={availableLanguages.target}
                     />
                 </HStack>
                 <Stack direction={["column", null, "row"]} w="full">
@@ -272,11 +275,14 @@ export const getStaticPaths: GetStaticPaths = async () => ({
 });
 
 export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
+    const availableLanguages = await getAvailableLanguages().catch(() => languageList);
     if (!params?.slug || !Array.isArray(params.slug))
         return {
             props: {
-                type: ResponseType.HOME
-            }
+                type: ResponseType.HOME,
+                availableLanguages
+            },
+            revalidate: 60
         };
 
     const { source, target, query } = extractSlug(params.slug);
@@ -301,19 +307,19 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
 
     const initial = { source, target, query };
 
-    const translation = await getTranslationText(source, target, query);
-
-    if (!translation)
+    const result = await getTranslation(source, target, query).catch(error => error instanceof TranslationProviderError ? error : new TranslationProviderError("An error occurred while retrieving the translation"));
+    if (result instanceof TranslationProviderError)
         return {
             props: {
                 type: ResponseType.ERROR,
-                errorMsg: "An error occurred while retrieving the translation",
-                initial
+                errorMsg: result.message,
+                initial,
+                availableLanguages
             },
             revalidate: 1
         };
 
-    const info = await getTranslationInfo(source, target, query);
+    const { translation, info } = result;
 
     const audioSource = source === "auto" && info?.detectedSource
         ? info.detectedSource
@@ -336,7 +342,8 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
             translation,
             info,
             audio,
-            initial
+            initial,
+            availableLanguages
         },
         revalidate: 2 * 30 * 24 * 60 * 60 // 2 months
     };

@@ -6,7 +6,7 @@ type Props = {
     value: string,
     onChange: (e: ChangeEvent<any>) => void,
     langs: {
-        [code in LangCode]: string
+        [code in LangCode]?: string
     },
     detectedSource?: LangCode<"source">,
     [key: string]: any

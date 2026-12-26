@@ -42,7 +42,7 @@ const Header: FC<Props> = (props) => (
                 />
                 <IconButton
                     as={Link}
-                    href="https://github.com/thedaviddelta/lingva-translate"
+                    href="https://github.com/Thana-Teros/lingva-translate"
                     isExternal={true}
                     aria-label="GitHub"
                     icon={<FaGithub />}

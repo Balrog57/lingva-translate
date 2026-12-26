@@ -2,8 +2,9 @@ import { ApolloServer, gql, IResolvers, ApolloError, UserInputError } from "apol
 import { NextApiHandler } from "next";
 import NextCors from "nextjs-cors";
 import {
-    getTranslationInfo,
-    getTranslationText,
+    getTranslation,
+    getAvailableLanguages,
+    TranslationProviderError,
     getAudio,
     replaceExceptedCode,
     isValidCode,
@@ -83,11 +84,9 @@ export const resolvers: IResolvers = {
             if (!isValidCode(source, LanguageType.SOURCE) || !isValidCode(target, LanguageType.TARGET))
                 throw new UserInputError("Invalid language code");
 
-            const translation = await getTranslationText(source, target, query);
-            if (!translation)
-                throw new ApolloError("An error occurred while retrieving the translation");
-
-            const info = await getTranslationInfo(source, target, query);
+            const { translation, info } = await getTranslation(source, target, query).catch(error => {
+                throw new ApolloError(error instanceof TranslationProviderError ? error.message : "An error occurred while retrieving the translation");
+            });
             return {
                 source: {
                     lang: {
@@ -126,10 +125,11 @@ export const resolvers: IResolvers = {
                 text: query
             };
         },
-        languages(_, args) {
+        async languages(_, args) {
             const { type } = args;
             const lowerType = type?.toLocaleLowerCase() as typeof LanguageType[keyof typeof LanguageType] | undefined;
-            const langEntries = Object.entries(languageList[lowerType ?? "all"]);
+            const availableLanguages = await getAvailableLanguages();
+            const langEntries = Object.entries(availableLanguages[lowerType ?? "all"]);
             return langEntries.map(([code, name]) => ({ code, name }));
         }
     },

@@ -1,33 +1,23 @@
-# https://nextjs.org/docs/deployment#docker-image
-
-FROM node:lts-alpine AS deps
-RUN apk add --no-cache libc6-compat
-WORKDIR /app
+FROM node:22-bookworm-slim AS deps
+WORKDIR /opt/lingva
 COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile
+COPY vendor ./vendor
+ENV CYPRESS_INSTALL_BINARY=0
+RUN yarn install --frozen-lockfile --non-interactive
 
-FROM node:lts-alpine AS builder
-RUN apk add --no-cache curl
-WORKDIR /app
+FROM libretranslate/libretranslate:v1.11.0
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends curl tini libstdc++6 libatomic1 ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=deps /usr/local/bin/node /usr/local/bin/node
+WORKDIR /opt/lingva
+COPY --chown=1032:1032 . .
+COPY --from=deps --chown=1032:1032 /opt/lingva/node_modules ./node_modules
+RUN chmod +x scripts/start-docker.sh && chown 1032:1032 /opt/lingva
+USER libretranslate
 
-RUN addgroup -g 1001 -S nodejs
-RUN adduser -S nextjs -u 1001
-COPY --chown=nextjs:nodejs . .
-COPY --from=deps /app/node_modules ./node_modules
-RUN chown nextjs:nodejs .
-
-USER nextjs
-
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 LINGVA_TRANSLATION_PROVIDER=libretranslate
+LABEL org.opencontainers.image.source="https://github.com/Thana-Teros/lingva-translate"
 EXPOSE 3000
-
-ENV NODE_ENV production
-
-ENV NEXT_TELEMETRY_DISABLED 1
-
-HEALTHCHECK --interval=1m --timeout=3s CMD curl -f http://localhost:3000/ || exit 1
-
-CMD NEXT_PUBLIC_SITE_DOMAIN=$site_domain\
-    NEXT_PUBLIC_FORCE_DEFAULT_THEME=$force_default_theme \
-    NEXT_PUBLIC_DEFAULT_SOURCE_LANG=$default_source_lang \
-    NEXT_PUBLIC_DEFAULT_TARGET_LANG=$default_target_lang \
-    yarn build && yarn start
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30m CMD curl -fsS "http://127.0.0.1:${PORT:-3000}/" >/dev/null || exit 1
+ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/opt/lingva/scripts/start-docker.sh"]
+CMD []

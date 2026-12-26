@@ -1,6 +1,6 @@
 import { NextApiHandler } from "next";
 import NextCors from "nextjs-cors";
-import { getTranslationInfo, getTranslationText, getAudio, isValidCode, LanguageType, TranslationInfo } from "lingva-scraper";
+import { getTranslation, getAudio, isValidCode, LanguageType, TranslationInfo, TranslationProviderError } from "lingva-scraper";
 
 type Data = {
     translation: string,
@@ -48,16 +48,14 @@ const handler: NextApiHandler<Data> = async (req, res) => {
     if (!isValidCode(source, LanguageType.SOURCE))
         return res.status(400).json({ error: "Invalid source language" });
 
-    const translation = await getTranslationText(source, target, query);
-
-    if (!translation)
-        return res.status(500).json({ error: "An error occurred while retrieving the translation" });
-
-    const info = await getTranslationInfo(source, target, query);
-
-    return info
-        ? res.status(200).json({ translation, info })
-        : res.status(200).json({ translation });
+    try {
+        const { translation, info } = await getTranslation(source, target, query);
+        return info
+            ? res.status(200).json({ translation, info })
+            : res.status(200).json({ translation });
+    } catch (error) {
+        return res.status(503).json({ error: error instanceof TranslationProviderError ? error.message : "An error occurred while retrieving the translation" });
+    }
 }
 
 export default handler;
