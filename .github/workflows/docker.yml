@@ -30,7 +30,7 @@ jobs:
             sleep 5
           done
           test "$(docker exec lingva-test stat -c %u:%g /home/libretranslate/.local/share)" = 1032:1032
-          docker top lingva-test -eo uid,args | grep -E '^ *1032 +.*next'
+          docker top lingva-test -eo pid,uid,args | grep -E '^ *[0-9]+ +1032 +.*next'
           curl -fsS http://127.0.0.1:3000/api/v1/languages/target | jq -e '.languages | map(.code) | contains(["en", "fr", "de", "es"])'
           curl -fsS http://127.0.0.1:3000/api/v1/en/fr/Hello | jq -e '.translation | test("bonjour|salut"; "i")'
           curl -fsS http://127.0.0.1:3000/api/v1/auto/en/Bonjour%20tout%20le%20monde | jq -e '.translation != "Bonjour tout le monde" and .info.detectedSource == "fr"'
