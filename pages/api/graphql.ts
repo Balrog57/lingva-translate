@@ -2,16 +2,15 @@ import { ApolloServer, gql, IResolvers, ApolloError, UserInputError } from "apol
 import { NextApiHandler } from "next";
 import NextCors from "nextjs-cors";
 import {
-    getTranslation,
     getAvailableLanguages,
     TranslationProviderError,
-    getAudio,
     replaceExceptedCode,
     isValidCode,
     LanguageType,
     languageList,
     LangCode
 } from "lingva-scraper";
+import { getEnrichedTranslation, getPronunciationAudio } from "lingva-scraper/dist/server";
 
 export const typeDefs = gql`
     enum LangType {
@@ -37,6 +36,7 @@ export const typeDefs = gql`
         definitions: [DefinitionsGroup]
         examples: [String]
         similar: [String]
+        dictionary: DictionarySource
     }
     type TargetEntry {
         lang: Language!
@@ -57,6 +57,12 @@ export const typeDefs = gql`
     type DefinitionsGroup {
         type: String!
         list: [DefinitionList]!
+    }
+    type DictionarySource {
+        provider: String!
+        source: String!
+        license: String!
+        language: String!
     }
     type DefinitionList {
         definition: String!
@@ -84,7 +90,7 @@ export const resolvers: IResolvers = {
             if (!isValidCode(source, LanguageType.SOURCE) || !isValidCode(target, LanguageType.TARGET))
                 throw new UserInputError("Invalid language code");
 
-            const { translation, info } = await getTranslation(source, target, query).catch(error => {
+            const { translation, info } = await getEnrichedTranslation(source, target, query).catch(error => {
                 throw new ApolloError(error instanceof TranslationProviderError ? error.message : "An error occurred while retrieving the translation");
             });
             return {
@@ -100,7 +106,8 @@ export const resolvers: IResolvers = {
                     pronunciation: info?.pronunciation.query,
                     definitions: info?.definitions,
                     examples: info?.examples,
-                    similar: info?.similar
+                    similar: info?.similar,
+                    dictionary: info?.dictionary
                 },
                 target: {
                     lang: {
@@ -138,8 +145,10 @@ export const resolvers: IResolvers = {
         [key]: {
             async audio(parent) {
                 const { lang, text } = parent;
-                const parsedLang = replaceExceptedCode(LanguageType.TARGET, lang.code);
-                const audio = await getAudio(parsedLang, text);
+                const code = lang.code === "auto" && parent.detected?.code ? parent.detected.code : lang.code;
+                if (code === "auto") throw new ApolloError("Source language could not be detected for audio");
+                const parsedLang = replaceExceptedCode(LanguageType.TARGET, code);
+                const audio = await getPronunciationAudio(parsedLang, text);
                 if (!audio)
                     throw new ApolloError("An error occurred while retrieving the audio");
                 return audio;

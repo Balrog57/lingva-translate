@@ -23,7 +23,7 @@ jobs:
         run: |
           docker volume create lingva-test-models
           docker run --rm -v lingva-test-models:/models --entrypoint /bin/sh lingva-under-test -c 'chown root:root /models && chmod 755 /models && mkdir -p /models/share && chown root:root /models/share && chmod 700 /models/share'
-          docker run -d --name lingva-test -p 127.0.0.1:3000:3000 -v lingva-test-models:/home/libretranslate/.local -e site_domain=localhost -e LT_LOAD_ONLY=en,fr,de,es lingva-under-test
+          docker run -d --name lingva-test -p 127.0.0.1:3000:3000 -v lingva-test-models:/home/libretranslate/.local -e site_domain=localhost -e LT_LOAD_ONLY=en,fr,de,es -e LINGVA_DICTIONARY_MODE=local -e LINGVA_DICTIONARY_LANGUAGES=en lingva-under-test
           for i in $(seq 1 240); do
             if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
             if [ "$(docker inspect -f '{{.State.Running}}' lingva-test)" != true ]; then exit 1; fi
@@ -37,9 +37,40 @@ jobs:
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"query":"{ translation(source: \"en\", target: \"fr\", query: \"Hello\") { target { text } } }"}' http://127.0.0.1:3000/api/graphql | jq -e '.data.translation.target.text | test("bonjour|salut"; "i")'
           curl -fsS -A Googlebot http://127.0.0.1:3000/en/fr/Hello -o /tmp/lingva-translation.html
           grep -Eiq 'bonjour|salut' /tmp/lingva-translation.html
+      - name: Verify local dictionaries and speech audio
+        run: |
+          for i in $(seq 1 60); do
+            if docker exec -u 1032 lingva-test test -s /home/libretranslate/.local/share/lingva-dictionaries/en.sqlite3; then break; fi
+            sleep 5
+          done
+          curl -fsS http://127.0.0.1:3000/api/v1/en/fr/happy | jq -e '.info.dictionary.provider == "local" and (.info.definitions | length > 0) and (.info.pronunciation.query | length > 0)'
+          curl -fsS http://127.0.0.1:3000/api/v1/audio/fr/Bonjour -o /tmp/lingva-audio.json
+          jq -e '.audio | length > 1000' /tmp/lingva-audio.json
+          node -e 'const fs=require("fs");fs.writeFileSync("/tmp/lingva-audio.mp3",Buffer.from(JSON.parse(fs.readFileSync("/tmp/lingva-audio.json")).audio))'
+          docker exec -i lingva-test lame --quiet --decode - - < /tmp/lingva-audio.mp3 > /tmp/lingva-audio.wav
+          test "$(wc -c < /tmp/lingva-audio.wav)" -gt 1000
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{"query":"{ translation(source: \"en\", target: \"fr\", query: \"happy\") { source { dictionary { provider source } definitions { type list { definition } } audio } target { audio } } }"}' http://127.0.0.1:3000/api/graphql | jq -e '.data.translation.source.dictionary.provider == "local" and (.data.translation.source.audio | length > 1000) and (.data.translation.target.audio | length > 1000)'
+          curl -fsS -A Googlebot http://127.0.0.1:3000/en/fr/happy -o /tmp/lingva-dictionary.html
+          grep -q 'aria-label="Dictionary"' /tmp/lingva-dictionary.html
+      - name: Verify Wiktionary mode using the same image and persisted volume
+        run: |
+          docker stop lingva-test
+          docker run -d --name lingva-wiki -p 127.0.0.1:3000:3000 -v lingva-test-models:/home/libretranslate/.local -e site_domain=localhost -e LT_LOAD_ONLY=en,fr,de,es -e LINGVA_DICTIONARY_MODE=wiktionary lingva-under-test
+          for i in $(seq 1 240); do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' lingva-wiki)" != true ]; then exit 1; fi
+            sleep 5
+          done
+          for i in $(seq 1 3); do
+            if curl -fsS --max-time 100 http://127.0.0.1:3000/api/v1/en/fr/happy | jq -e '.info.dictionary.provider == "wiktionary" and (.info.definitions | length > 0) and (.info.similar | length > 0) and (.info.extraTranslations | length > 0)'; then exit 0; fi
+            sleep 10
+          done
+          exit 1
       - name: Container logs
         if: always()
-        run: docker logs lingva-test || true
+        run: |
+          docker logs lingva-test || true
+          docker logs lingva-wiki || true
       - name: Publish tested image
         if: success()
         env:

@@ -4,8 +4,9 @@ set -euo pipefail
 # Docker volumes may be provisioned with root ownership by the host. Prepare only
 # the dedicated model directory, then run both services as the unprivileged user.
 model_dir=/home/libretranslate/.local
+export LINGVA_DICTIONARY_DIR="${LINGVA_DICTIONARY_DIR:-$model_dir/share/lingva-dictionaries}"
 if [[ "$(id -u)" == 0 ]]; then
-    if [[ "$LINGVA_TRANSLATION_PROVIDER" == libretranslate && -z "${LINGVA_LIBRETRANSLATE_URL:-}" ]]; then
+    if [[ "$LINGVA_TRANSLATION_PROVIDER" == libretranslate && -z "${LINGVA_LIBRETRANSLATE_URL:-}" ]] || [[ "${LINGVA_DICTIONARY_MODE:-off}" == local ]]; then
         if ! mkdir -p "$model_dir" || ! find "$model_dir" -xdev \( ! -uid 1032 -o ! -gid 1032 \) -exec chown -h 1032:1032 '{}' +; then
             echo "Cannot initialize the LibreTranslate model volume at $model_dir (required UID/GID 1032:1032)." >&2
             exit 1
@@ -18,9 +19,11 @@ export HOME=/home/libretranslate
 
 engine_pid=""
 app_pid=""
+dictionary_pid=""
 cleanup() {
     if [[ -n "$app_pid" ]]; then kill "$app_pid" 2>/dev/null || true; fi
     if [[ -n "$engine_pid" ]]; then kill "$engine_pid" 2>/dev/null || true; fi
+    if [[ -n "$dictionary_pid" ]]; then kill "$dictionary_pid" 2>/dev/null || true; fi
     wait || true
 }
 trap cleanup EXIT
@@ -66,6 +69,10 @@ case "$LINGVA_TRANSLATION_PROVIDER" in
 esac
 
 cd /opt/lingva
+if [[ "${LINGVA_DICTIONARY_MODE:-off}" == local ]]; then
+    python3 node_modules/lingva-scraper/scripts/dictionary.py install "$LINGVA_DICTIONARY_DIR" "${LINGVA_DICTIONARY_LANGUAGES:-en,fr}" &
+    dictionary_pid=$!
+fi
 node node_modules/next/dist/bin/next build
 node node_modules/next/dist/bin/next start --port "${PORT:-3000}" &
 app_pid=$!

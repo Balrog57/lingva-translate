@@ -41,9 +41,14 @@ The original anonymous Google Translate endpoint can return HTTP 429 or CAPTCHA 
 | `LT_LOAD_ONLY` | Optional comma-separated LibreTranslate model languages such as `en,fr,de,es`. Leave unset to install every available model automatically. |
 | `LINGVA_LIBRETRANSLATE_URL` | Optional external self-hosted LibreTranslate base URL. If unset, Docker runs its integrated engine on a private loopback address. |
 | `LINGVA_LIBRETRANSLATE_API_KEY` | Optional authentication key for an external LibreTranslate service. |
-| `LINGVA_ENABLE_LEGACY_AUDIO` | `true` allows the old Google speech scraper in the new modes. It can be rate limited. |
+| `LINGVA_AUDIO_MODE` | `local` (default) uses eSpeak NG to synthesize speech offline; `legacy` selects the old Google speech scraper, and `off` disables speech. |
+| `LINGVA_DICTIONARY_MODE` | `local` (default Docker mode) reads offline dictionary indexes; `wiktionary` looks up short terms on English Wiktionary; `off` disables dictionary lookup. |
+| `LINGVA_DICTIONARY_LANGUAGES` | Comma-separated local dictionary languages. Default `en,fr`; also supports `cs,de,el,es,id,it,ja,ko,ms,nl,pl,pt,ru,th,tr,vi,zh`. |
+| `LINGVA_DICTIONARY_DIR` | Directory for persistent local dictionary indexes. Default `/home/libretranslate/.local/share/lingva-dictionaries`. |
 
-LibreTranslate translates locally without an API key or a per-request bill. Initial model downloads may be large and take a long time. Use a model volume to preserve them when replacing the container. Only installed languages are shown in the language selector. Google Cloud runs remotely and requires no local models; its [pricing and quotas](https://cloud.google.com/translate/pricing) apply. These modes support translated text and automatic language detection; Google-specific dictionary/pronunciation metadata and audio are unavailable through the new translation APIs. No automatic provider fallback is performed, so a local translation cannot silently be sent to a remote API.
+LibreTranslate translates locally without an API key or a per-request bill. Initial model downloads may be large and take a long time. Use a model volume to preserve them when replacing the container. Only installed languages are shown in the language selector. Google Cloud runs remotely and requires no local models; its [pricing and quotas](https://cloud.google.com/translate/pricing) apply. No automatic translation provider fallback is performed, so a local translation cannot silently be sent to a remote API.
+
+Audio is generated locally with [eSpeak NG](https://github.com/espeak-ng/espeak-ng) and compressed to MP3 where available. Pronunciation quality and available voices depend on the installed eSpeak NG version. Dictionary entries populate the UI, REST and GraphQL with definitions, examples, synonyms, pronunciation and alternative translations when supplied by the source. Local dictionaries are prepared in the background from [Kaikki/Wiktextract](https://kaikki.org/dictionary/rawdata.html); English uses the compact Simple English edition, while other languages use their corresponding Wiktionary edition. The French dictionary download is approximately 700 MB compressed, and other editions vary. Keep the model/dictionary volume across updates. The online mode queries English Wiktionary for short terms, provides English glosses for many source languages, and requires internet access. Neither dictionary mode uses a paid translation API for definitions. Dictionary data is attributed at the entry level and remains under its original license. Frequency `0` indicates that the source does not provide a frequency measurement.
 
 As *Lingva* is a [Next.js](https://nextjs.org/) project you can deploy your own instance anywhere Next is supported.
 
@@ -56,7 +61,7 @@ Optionally, there are other environment variables available:
 
 ### Docker
 
-The fork's Docker image is distributed through [GitHub Container Registry](https://github.com/users/Thana-Teros/packages/container/package/lingva-translate). The single-container deployment, port 3000, and existing configuration variables remain available. LibreTranslate starts internally only in local mode. Pin `ghcr.io/thanateros/lingva-translate:0.2.0` for the first tested release; `latest` tracks releases.
+The fork's Docker image is distributed through [GitHub Container Registry](https://github.com/users/Thana-Teros/packages/container/package/lingva-translate). The single-container deployment, port 3000, and existing configuration variables remain available. LibreTranslate starts internally only in local mode. Pin `ghcr.io/thana-teros/lingva-translate:0.3.0` for this version; `latest` tracks releases.
 
 #### Docker Compose:
 
@@ -75,6 +80,9 @@ services:
       - default_source_lang=auto
       - default_target_lang=en
       - LINGVA_TRANSLATION_PROVIDER=libretranslate
+      - LINGVA_AUDIO_MODE=local
+      - LINGVA_DICTIONARY_MODE=local
+      - LINGVA_DICTIONARY_LANGUAGES=en,fr
     ports:
       - 3000:3000
     volumes:
@@ -84,7 +92,7 @@ volumes:
   lingva-models:
 ```
 
-For Google Cloud, change the provider and supply the key in your deployment environment. The model volume becomes optional and no models are downloaded in this mode.
+For Google Cloud, change the provider and supply the key in your deployment environment. No LibreTranslate models are downloaded in this mode; retaining the volume is useful for the local dictionary indexes.
 
 ```yaml
     environment:
@@ -94,6 +102,8 @@ For Google Cloud, change the provider and supply the key in your deployment envi
       - default_target_lang=en
       - LINGVA_TRANSLATION_PROVIDER=google-cloud
       - LINGVA_GOOGLE_API_KEY=${LINGVA_GOOGLE_API_KEY}
+      - LINGVA_AUDIO_MODE=local
+      - LINGVA_DICTIONARY_MODE=wiktionary
 ```
 
 #### Docker Run

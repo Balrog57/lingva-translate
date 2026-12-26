@@ -1,15 +1,23 @@
 # Versions
 
+## 0.3.0
+
+- Restore locally generated speech and make dictionary entries visible in the UI and REST/GraphQL APIs.
+- Provide local and live Wiktionary dictionary modes, independent of the translation provider; local indexes install in the background and persist in the existing volume.
+- Update the vendored scraper to 1.3.0. The exact previously published 0.2.2 image is preserved under its original tag and digest below.
+
 ## 0.2.2
 
 - Restore the LibreTranslate home directory after dropping root privileges, so Argos uses the prepared model volume instead of the service account's `/nonexistent` home.
 - The 0.2.1 container was not published because the mounted-volume test caught this startup error. The last published exact image is 0.2.0, retained under its original version tag and digest.
 
+Published image: `ghcr.io/thana-teros/lingva-translate:0.2.2`, verified digest `sha256:7250bedee54817037970ee0fff3f7780809d7ea79cbefbb7c13425d89c92469a`. [GitHub Actions run 51970360194](https://github.com/Thana-Teros/lingva-translate/actions/runs/51970360194) passed the root-owned volume, unprivileged process, real translation, and publication tests.
+
 ## 0.2.1
 
 - Repair ownership of the dedicated LibreTranslate model volume at container startup and drop privileges before starting the application and translation engine.
 - Test a root-owned named volume and verify that the application runs as an unprivileged user.
-- The exact prior image remains archived under `ghcr.io/thanateros/lingva-translate:0.2.0` with its recorded digest below.
+- The exact prior image remains archived under `ghcr.io/thana-teros/lingva-translate:0.2.0` with its recorded digest below.
 
 ## 0.2.0 (initial fork release)
 
@@ -18,7 +26,7 @@
 - Report provider errors and show the actual installed LibreTranslate languages.
 - Build and smoke-test the Docker image through GitHub Actions before publishing to GHCR.
 
-Published image: `ghcr.io/thanateros/lingva-translate:0.2.0` (also `latest`).
+Published image: `ghcr.io/thana-teros/lingva-translate:0.2.0` (also `latest` at publication).
 
 Manifest digest: `sha256:f82ae3a27d967c1f577e5653553515e8de07c6f85ed9dfd60b3e067600269f8c` (Linux amd64 image plus build provenance). Both tags were verified through the public registry.
 

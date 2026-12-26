@@ -177,6 +177,13 @@ it("translates & loads initials correctly", async () => {
     expect(translation).toHaveValue(translationMock);
 });
 
+it("displays dictionary entries returned by the translation provider", async () => {
+    render(<Page type={ResponseType.SUCCESS} translation={translationMock} initial={initialMock} info={fullInfoMock} audio={audioMock} />);
+    expect(await screen.findByRole("heading", { name: "Dictionary" })).toBeVisible();
+    expect(screen.getByText(fullInfoMock.definitions[0].list[0].definition)).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Definitions" })).toBeVisible();
+});
+
 it("loads audio & clipboard correctly", async () => {
     render(<Page type={ResponseType.SUCCESS} translation={translationMock} initial={initialMock} info={simpleInfoMock} audio={audioMock} />);
 

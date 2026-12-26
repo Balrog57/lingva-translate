@@ -3,11 +3,9 @@ import { GetStaticPaths, GetStaticProps, NextPage } from "next";
 import { useRouter } from "next/router";
 import dynamic from "next/dynamic";
 import {
-    getTranslation,
     getAvailableLanguages,
     AvailableLanguages,
     TranslationProviderError,
-    getAudio,
     languageList,
     LanguageType,
     replaceExceptedCode,
@@ -15,6 +13,8 @@ import {
     TranslationInfo,
     LangCode
 } from "lingva-scraper";
+import { getEnrichedTranslation, getPronunciationAudio } from "lingva-scraper/dist/server";
+import DictionaryDetails from "@components/DictionaryDetails";
 import { HStack, IconButton, Stack, VStack } from "@chakra-ui/react";
 import { FaExchangeAlt } from "react-icons/fa";
 import { HiTranslate } from "react-icons/hi";
@@ -258,6 +258,7 @@ const Page: NextPage<Props> = (props) => {
                         pronunciation={pronunciation.translation}
                     />
                 </Stack>
+                {props.type === ResponseType.SUCCESS && props.info && !isLoading && <DictionaryDetails info={props.info} />}
             </VStack>
         </>
     );
@@ -307,7 +308,7 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
 
     const initial = { source, target, query };
 
-    const result = await getTranslation(source, target, query).catch(error => error instanceof TranslationProviderError ? error : new TranslationProviderError("An error occurred while retrieving the translation"));
+    const result = await getEnrichedTranslation(source, target, query).catch(error => error instanceof TranslationProviderError ? error : new TranslationProviderError("An error occurred while retrieving the translation"));
     if (result instanceof TranslationProviderError)
         return {
             props: {
@@ -327,8 +328,8 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
     const parsedAudioSource = replaceExceptedCode(LanguageType.TARGET, audioSource);
 
     const [audioQuery, audioTranslation] = await Promise.all([
-        getAudio(parsedAudioSource, query),
-        getAudio(target, translation)
+        audioSource === "auto" ? Promise.resolve(null) : getPronunciationAudio(parsedAudioSource, query),
+        getPronunciationAudio(target, translation)
     ]);
 
     const audio = {
@@ -345,6 +346,6 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
             initial,
             availableLanguages
         },
-        revalidate: 2 * 30 * 24 * 60 * 60 // 2 months
+        revalidate: !info?.dictionary && process.env.LINGVA_DICTIONARY_MODE !== "off" && query.length <= 64 && query.trim().split(/\s+/).length <= 3 ? 60 : 2 * 30 * 24 * 60 * 60
     };
 };

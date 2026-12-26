@@ -1,6 +1,7 @@
 import { NextApiHandler } from "next";
 import NextCors from "nextjs-cors";
-import { getTranslation, getAudio, isValidCode, LanguageType, TranslationInfo, TranslationProviderError } from "lingva-scraper";
+import { isValidCode, LanguageType, TranslationInfo, TranslationProviderError } from "lingva-scraper";
+import { getEnrichedTranslation, getPronunciationAudio } from "lingva-scraper/dist/server";
 
 type Data = {
     translation: string,
@@ -39,7 +40,7 @@ const handler: NextApiHandler<Data> = async (req, res) => {
         return res.status(400).json({ error: "Invalid target language" });
 
     if (source === "audio") {
-        const audio = await getAudio(target, query);
+        const audio = await getPronunciationAudio(target, query);
         return audio
             ? res.status(200).json({ audio })
             : res.status(500).json({ error: "An error occurred while retrieving the audio" });
@@ -49,7 +50,7 @@ const handler: NextApiHandler<Data> = async (req, res) => {
         return res.status(400).json({ error: "Invalid source language" });
 
     try {
-        const { translation, info } = await getTranslation(source, target, query);
+        const { translation, info } = await getEnrichedTranslation(source, target, query);
         return info
             ? res.status(200).json({ translation, info })
             : res.status(200).json({ translation });
