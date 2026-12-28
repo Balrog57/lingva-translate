@@ -1,3 +1,4 @@
+import { REWRITE_LIMIT } from "@utils/limits";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 const styles = {
@@ -14,7 +15,7 @@ export default async function rewrite(req: NextApiRequest, res: NextApiResponse)
     const url = process.env.LINGVA_OLLAMA_URL;
     if (!url) return res.status(503).json({ error: "Reformulation locale non configurée." });
     const { text, style } = req.body ?? {};
-    if (typeof text !== "string" || !text.trim() || text.length > 3000 ||
+    if (typeof text !== "string" || !text.trim() || text.length > REWRITE_LIMIT ||
         typeof style !== "string" || !Object.prototype.hasOwnProperty.call(styles, style))
         return res.status(400).json({ error: "Reformulation limitée à 3 000 caractères." });
     if (running) return res.status(429).json({ error: "Une reformulation est déjà en cours." });
