@@ -9,7 +9,8 @@ export type DocumentPlan = {
 const letters = /\p{L}/u;
 const invalid = () => new Error("Document endommagé ou format non pris en charge.");
 
-export function textPlan(text: string, format = "txt"): DocumentPlan {
+export function textPlan(text: string, format = "txt", bom = false): DocumentPlan {
+    if (!["txt", "srt", "vtt"].includes(format)) throw invalid();
     if (!text.trim() || text.includes("\0") || text.length > 500000)
         throw new Error("Texte vide, binaire ou supérieur à 500 000 caractères.");
     const segments: string[] = [];
@@ -46,7 +47,7 @@ export function textPlan(text: string, format = "txt"): DocumentPlan {
     if (subtitle && !count) throw invalid();
     return { original: text, segments, render(values) {
         const preview = tokens.map(t => typeof t === "number" ? values[t] : t).join("");
-        return { preview, data: new Blob([preview], { type: "text/plain;charset=utf-8" }) };
+        return { preview, data: new Blob([bom ? "\uFEFF" : "", preview], { type: format === "vtt" ? "text/vtt;charset=utf-8" : "text/plain;charset=utf-8" }) };
     }};
 }
 
