@@ -68,6 +68,12 @@ const Page: NextPage<Props> = (props) => {
         dispatch
     ] = useReducer(langReducer, initialState);
 
+    const [engine, setEngine] = useState("libretranslate");
+    const [models, setModels] = useState<Record<string, string>>({});
+    useEffect(() => {
+        if (props.type === ResponseType.HOME && props.local)
+            fetch("/api/engines").then(r => r.json()).then(setModels).catch(() => setModels({}));
+    }, [props]);
     const [mode, setMode] = useState(0);
     const lastRequest = useRef("");
     const [localInfo, setLocalInfo] = useState<TranslationInfo | null>(null);
@@ -109,7 +115,7 @@ const Page: NextPage<Props> = (props) => {
         localSetItem(LanguageType.TARGET, target);
 
         if (props.type === ResponseType.HOME && props.local) {
-            const key = JSON.stringify({ source, target, query: customQuery });
+            const key = JSON.stringify({ source, target, query: customQuery, engine });
             if (automatic && lastRequest.current === key) return;
             lastRequest.current = key;
             setField("isLoading", true);
@@ -137,7 +143,7 @@ const Page: NextPage<Props> = (props) => {
         }
         setField("isLoading", true);
         router.push(`/${source}/${target}/${encodeURIComponent(customQuery)}`);
-    }, [mode, isLoading, source, target, props, router, setField]);
+    }, [engine, mode, isLoading, source, target, props, router, setField]);
 
     useEffect(() => {
         if (router.isFallback)
@@ -234,6 +240,25 @@ const Page: NextPage<Props> = (props) => {
                             leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />, <FaMicrophone key="audio" />][index]}
                             onClick={() => setMode(index)}>{label}</Button>)}
                 </Wrap>
+                {props.type === ResponseType.HOME && props.local && <Wrap justify="center" align="center">
+                    <label>Moteur <select aria-label="Moteur" disabled={isLoading} value={engine}
+                        style={{ background: "transparent", maxWidth: "65vw", padding: 6 }}
+                        onChange={event => {
+                            setEngine(event.target.value);
+                            setField("translation", "");
+                            setField("audio", {});
+                            setField("pronunciation", {});
+                            setLocalInfo(null);
+                            setMessage("");
+                            lastRequest.current = "";
+                        }}>
+                        <option value="libretranslate">LibreTranslate</option>
+                        {Object.entries({ ollama: "Ollama", lmstudio: "LM Studio", custom: "Serveur compatible OpenAI" })
+                            .map(([id, name]) => <option key={id} value={id} disabled={!models[id]}>
+                                {name} · {models[id] || "non configuré"}
+                            </option>)}
+                    </select></label>
+                </Wrap>}
                 <HStack px={[1, null, 3, 4]} w="full">
                     <LangSelect
                         id="source" isDisabled={isLoading}
@@ -302,7 +327,7 @@ const Page: NextPage<Props> = (props) => {
                     />
                 </Stack>
                 {[1, 2].map(index => <div key={index} hidden={mode !== index} style={{ width: "100%" }}>
-                    <LocalDocument engine="libretranslate" visible={mode === index} audio={index === 2} source={source} target={target} />
+                    <LocalDocument engine={engine} visible={mode === index} audio={index === 2} source={source} target={target} />
                 </div>)}
                 {mode === 0 && message && <Text role="alert">{message}</Text>}
                 {mode === 0 && details && <DictionaryDetails info={details} />}
