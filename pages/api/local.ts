@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from "@utils/limits";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { isValidCode, LanguageType } from "lingva-scraper";
 import { getConfiguredTranslation, translationProvider } from "lingva-scraper/dist/providers";
@@ -10,7 +11,7 @@ export default async function translate(req: NextApiRequest, res: NextApiRespons
     if (translationProvider() !== "libretranslate")
         return res.status(503).json({ error: "Activez LibreTranslate pour la traduction locale." });
     const { source, target, text } = req.body ?? {};
-    if (typeof text !== "string" || !text.trim() || text.length > 20000 ||
+    if (typeof text !== "string" || !text.trim() || text.length > TEXT_LIMIT ||
         typeof source !== "string" || typeof target !== "string" ||
         !isValidCode(source, LanguageType.SOURCE) || !isValidCode(target, LanguageType.TARGET))
         return res.status(400).json({ error: "Langues ou texte invalides (20 000 caractères maximum)." });

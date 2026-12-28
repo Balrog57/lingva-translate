@@ -204,3 +204,23 @@ it("shows alert correctly on error", async () => {
     expect(alert).toHaveTextContent(/unexpected error/i);
     expect(alert).toHaveTextContent(errorMsg);
 });
+
+it("blocks oversized local input without truncation", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    const previous = global.fetch;
+    const fetchMock = jest.fn(async () => ({ json: async () => ({}) }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    try {
+        render(<Page type={ResponseType.HOME} local />);
+        const input = screen.getByLabelText("Translation query");
+        const button = screen.getByLabelText("Translate");
+        fireEvent.change(input, { target: { value: "a".repeat(20000) } });
+        expect(button).toBeEnabled();
+        const value = "a".repeat(20001);
+        fireEvent.change(input, { target: { value } });
+        expect(input).toHaveValue(value);
+        expect(button).toBeDisabled();
+        expect(document.querySelector('[data-count="20001"]')).toBeVisible();
+        expect(fetchMock).not.toHaveBeenCalledWith("/api/text", expect.anything());
+    } finally { global.fetch = previous; }
+});
