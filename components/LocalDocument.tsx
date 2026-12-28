@@ -1,4 +1,6 @@
 import { epubPlan } from "@utils/epub";
+import Dictation from "./Dictation";
+import { defaults, punctuate } from "@utils/voice";
 import { useEffect, useRef, useState } from "react";
 import { Button, Input, Progress, Stack, Text, Textarea, VStack } from "@chakra-ui/react";
 import { DocumentPlan, textPlan, translatePlan, wordPlan } from "@utils/documents";
@@ -19,14 +21,19 @@ function download(name: string, content: Blob | string) {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-type Props = { source: string, target: string };
+type Props = { engine: string, audio: boolean, visible: boolean, source: string, target: string };
 type Result = {
     pair: string, preview: string, data: Blob,
     review?: { path: string, original: string, translation: string }[]
 };
+const audioTypes = [".wav", ".mp3", ".flac", ".m4a", ".ogg"];
 const documents = [".txt", ".srt", ".vtt", ".docx", ".epub"];
 
-export default function LocalDocument({ source, target }: Props) {
+export default function LocalDocument({ engine, audio, visible, source, target }: Props) {
+    const [options, setOptions] = useState(defaults);
+    const [recording, setRecording] = useState(false);
+    const [dictated, setDictated] = useState(false);
+    const [raw, setRaw] = useState("");
     const [file, setFile] = useState<File>();
     const [book, setBook] = useState<ReturnType<typeof epubPlan>>();
     const [chapter, setChapter] = useState("");
@@ -39,11 +46,10 @@ export default function LocalDocument({ source, target }: Props) {
     const [busy, setBusy] = useState("");
     const [progress, setProgress] = useState<number>();
     const active = useRef<AbortController>();
-    const engine = "libretranslate";
     const pair = engine + ":" + source + ":" + target;
     const translation = result?.pair === pair ? result : undefined;
     const name = file?.name.replace(/\.[^.]+$/, "") || "document";
-    const format = file?.name.split(".").pop()?.toLowerCase() || "txt";
+    const format = audio ? "txt" : file?.name.split(".").pop()?.toLowerCase() || "txt";
 
     useEffect(() => () => active.current?.abort(), [pair]);
 
@@ -68,6 +74,8 @@ export default function LocalDocument({ source, target }: Props) {
 
     async function select(input: File | undefined, signal: AbortSignal) {
         setText("");
+        setDictated(false);
+        setRaw("");
         setResult(undefined);
         setFile(undefined);
         setWord(undefined);
@@ -76,9 +84,9 @@ export default function LocalDocument({ source, target }: Props) {
         setChapter("");
         if (!input) return;
         const ext = "." + input.name.split(".").pop()?.toLowerCase();
-        if (!documents.includes(ext) || !input.size || input.size > (ext === ".epub" ? 64 : 16) * 1024 * 1024)
+        if (!(audio ? audioTypes : documents).includes(ext) || !input.size || input.size > (ext === ".epub" ? 64 : 16) * 1024 * 1024)
             throw new Error("Format invalide, fichier vide ou trop volumineux.");
-        {
+        if (!audio) {
             const bytes = new Uint8Array(await input.arrayBuffer());
             signal.throwIfAborted();
             if (ext === ".epub") {
@@ -143,14 +151,51 @@ export default function LocalDocument({ source, target }: Props) {
         setResult({ pair, ...output });
     }
 
+    async function rewrite(input: string, signal: AbortSignal) {
+        setBusy("Reformulation");
+        const answer = await post("/api/rewrite", JSON.stringify({ text: input, style: options.style }), "application/json", signal);
+        const value = punctuate(answer.text, options.punctuation);
+        setText(value);
+        setResult(undefined);
+        return value;
+    }
+
+    function transcribe(input: File) {
+        return run("Transcription", async signal => {
+            setFile(input);
+            setResult(undefined);
+            const params = new URLSearchParams({ model: options.model, language: options.language });
+            const data = await post("/api/transcribe?" + params, input, "application/octet-stream", signal);
+            setRaw(data.text);
+            let value = punctuate(data.text, options.punctuation);
+            setText(value);
+            if (options.style !== "off") value = await rewrite(data.text, signal);
+            if (options.translate) await translate(value, signal);
+        });
+    }
+
     return <VStack w="full" align="stretch" spacing={4}>
-        <Text fontSize="sm">{"EPUB · 64 Mio maximum | TXT, SRT, VTT en UTF-8 ou DOCX · 16 Mio maximum"}</Text>
-        <Input aria-label="Fichier texte" type="file" p={1}
-            accept={documents.join(",")} isDisabled={!!busy}
+        {audio && <Dictation visible={visible} options={options} update={setOptions} busy={!!busy}
+            onRecording={setRecording} onAudio={input => { setDictated(true); void transcribe(input); }} />}
+        <Text fontSize="sm">{audio ? "WAV, MP3, FLAC, M4A ou OGG · 5 minutes · 16 Mio maximum" :
+            "EPUB · 64 Mio maximum | TXT, SRT, VTT en UTF-8 ou DOCX · 16 Mio maximum"}</Text>
+        {dictated && <Text fontSize="sm">Source actuelle · Dernière dictée</Text>}
+        <Input key={dictated ? "micro" : "file"} aria-label={audio ? "Fichier audio" : "Fichier texte"} type="file" p={1}
+            accept={(audio ? audioTypes : documents).join(",")} isDisabled={!!busy || recording}
             onChange={event => {
                 const input = event.target.files?.[0];
                 run("Lecture", signal => select(input, signal));
             }} />
+        {audio && <Stack direction={["column", null, "row"]}>
+            <Button isDisabled={!file || !!busy || recording} onClick={() => file && transcribe(file)}>Transcrire</Button>
+            {raw && options.style !== "off" && <Button isDisabled={!!busy || recording || !text.trim()}
+                onClick={() => run("Reformulation", async signal => { await rewrite(text, signal); })}>Reformuler le texte</Button>}
+            {raw && <Button isDisabled={!!busy || recording} onClick={() => {
+                setText(raw);
+                setResult(undefined);
+            }}>Restaurer le texte brut</Button>}
+        </Stack>}
+        {audio && raw && <details><summary>Transcription brute</summary><Text whiteSpace="pre-wrap">{raw}</Text></details>}
         {book && <VStack align="stretch" spacing={1}>
             <Text fontWeight="bold">{book.title || file?.name}</Text>
             <Text fontSize="sm">{book.chapters} documents dans l’ordre de lecture · {book.total} passages · Langue du livre : {book.source || "inconnue"}</Text>
@@ -159,6 +204,7 @@ export default function LocalDocument({ source, target }: Props) {
                 <summary>Découpage du livre par section</summary>
                 {book.outline.map(item => <Text key={item.path} fontSize="sm" overflowWrap="anywhere">
                     {item.path} · {item.count} passages</Text>)}
+                {engine !== "libretranslate" && <Text fontSize="sm">Le modèle reçoit la fin de la traduction précédente pour garder le contexte.</Text>}
             </details>
             {book.fixed && <Text fontSize="sm">Mise en page fixe. Une traduction plus longue peut dépasser les cadres d’origine.</Text>}
             {translation && <Text role="status">EPUB prêt · {fallback === 0 ? "Aucune traduction par fragments" :
@@ -177,7 +223,7 @@ export default function LocalDocument({ source, target }: Props) {
         </VStack>}
         {word && <Text fontSize="sm">Aperçu des fragments de texte. La mise en page est conservée dans le DOCX exporté.</Text>}
         <Stack direction={["column", null, "row"]}>
-            <Textarea aria-label="Original" placeholder={"Texte du fichier"}
+            <Textarea aria-label="Original" placeholder={audio ? "Transcription modifiable" : "Texte du fichier"}
                 minH="14rem" value={text} readOnly={!!word || !!book} isDisabled={!!busy} onChange={event => {
                     setText(event.target.value);
                     setResult(undefined);
@@ -185,9 +231,10 @@ export default function LocalDocument({ source, target }: Props) {
             <Textarea aria-label="Traduction locale" placeholder="Traduction" minH="14rem" value={translation?.preview || ""} readOnly />
         </Stack>
         <Stack direction={["column", null, "row"]}>
-            <Button colorScheme="lingva" isDisabled={!!busy || !text.trim()}
+            <Button colorScheme="lingva" isDisabled={!!busy || recording || !text.trim()}
                 onClick={() => run("Traduction", signal => translate(text, signal))}>{book && resume === pair ? "Reprendre" : "Traduire"}</Button>
             {busy && <Button onClick={() => active.current?.abort()}>Annuler</Button>}
+            {audio && text && <Button onClick={() => download(name + ".transcription.txt", text)}>Exporter la transcription</Button>}
             {translation && <Button onClick={() => download(name + "." + target + "." + format, translation.data)}>Exporter la traduction</Button>}
         </Stack>
         {busy && <>

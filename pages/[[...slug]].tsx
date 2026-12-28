@@ -1,5 +1,5 @@
 import { Button, Wrap, Text } from "@chakra-ui/react";
-import { FaRegFileAlt } from "react-icons/fa";
+import { FaRegFileAlt, FaMicrophone } from "react-icons/fa";
 import LocalDocument from "@components/LocalDocument";
 import { useRef, useState, useCallback, useEffect, useReducer } from "react";
 import { GetStaticPaths, GetStaticProps, NextPage } from "next";
@@ -228,10 +228,10 @@ const Page: NextPage<Props> = (props) => {
 
             <VStack px={[8, null, 24, 40]} w="full">
                 <Wrap justify="center" spacing={3}>
-                    {["Traduire le texte", "Traduire des fichiers"].map((label, index) =>
+                    {["Traduire le texte", "Traduire des fichiers", "Transcrire l’audio"].map((label, index) =>
                         <Button key={label} aria-pressed={mode === index} variant="outline"
                             colorScheme={mode === index ? "lingva" : "gray"}
-                            leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />][index]}
+                            leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />, <FaMicrophone key="audio" />][index]}
                             onClick={() => setMode(index)}>{label}</Button>)}
                 </Wrap>
                 <HStack px={[1, null, 3, 4]} w="full">
@@ -301,9 +301,9 @@ const Page: NextPage<Props> = (props) => {
                         pronunciation={pronunciation.translation}
                     />
                 </Stack>
-                <div hidden={mode !== 1} style={{ width: "100%" }}>
-                    <LocalDocument source={source} target={target} />
-                </div>
+                {[1, 2].map(index => <div key={index} hidden={mode !== index} style={{ width: "100%" }}>
+                    <LocalDocument engine="libretranslate" visible={mode === index} audio={index === 2} source={source} target={target} />
+                </div>)}
                 {mode === 0 && message && <Text role="alert">{message}</Text>}
                 {mode === 0 && details && <DictionaryDetails info={details} />}
             </VStack>
