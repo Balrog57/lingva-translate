@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from "@utils/limits";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { isValidCode, LanguageType, replaceExceptedCode } from "lingva-scraper";
 import { translationProvider } from "lingva-scraper/dist/providers";
@@ -10,7 +11,7 @@ export default async function text(req: NextApiRequest, res: NextApiResponse) {
         || process.env.LINGVA_AUDIO_MODE === "legacy" || process.env.LINGVA_ENABLE_LEGACY_AUDIO === "true")
         return res.status(503).json({ error: "Activez les moteurs locaux pour le texte, la voix et le dictionnaire." });
     const { source, target, query } = req.body ?? {};
-    if (typeof query !== "string" || !query.trim() || query.length > 20000 ||
+    if (typeof query !== "string" || !query.trim() || query.length > TEXT_LIMIT ||
         typeof source !== "string" || typeof target !== "string" ||
         !isValidCode(source, LanguageType.SOURCE) || !isValidCode(target, LanguageType.TARGET))
         return res.status(400).json({ error: "Langues ou texte invalides (20 000 caractères maximum)." });

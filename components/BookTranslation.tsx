@@ -1,3 +1,4 @@
+import CharacterCount from "./CharacterCount";
 import { epubPlan } from "@utils/epub";
 import { useMemo, useState } from "react";
 import { download, post, useFileJob } from "@hooks/useFileJob";
@@ -5,7 +6,7 @@ import { Button, Checkbox, Input, Select, Progress, Stack, Text, Textarea, VStac
 
 type Props = { engine: string, source: string, target: string };
 type Result = {
-    pair: string, preview: string, data: Blob,
+    pair: string, characters: number, preview: string, data: Blob,
     review?: { path: string, original: string, translation: string }[]
 };
 
@@ -65,7 +66,7 @@ export default function BookTranslation({ engine, source, target }: Props) {
     }
 
     return <VStack w="full" align="stretch" spacing={4}>
-        <Text fontSize="sm">Livre EPUB sans DRM · 64 Mio maximum</Text>
+        <Text fontSize="sm">EPUB sans DRM · 64 Mio maximum · 200 Mio décompressés · 10 000 entrées maximum</Text>
         <Input aria-label="Livre EPUB" type="file" p={1} accept=".epub" isDisabled={!!busy}
             onChange={event => {
                 const input = event.target.files?.[0];
@@ -83,7 +84,7 @@ export default function BookTranslation({ engine, source, target }: Props) {
         {book && <VStack align="stretch" spacing={1}>
             <Text fontWeight="bold">{book.title || file?.name}</Text>
             <Text fontSize="sm">{book.chapters} documents dans l’ordre de lecture · {book.total} blocs · {outline.reduce((sum, item) => sum + item.chunks, 0)} passages · Langue du livre : {book.source || "inconnue"}</Text>
-            <Text fontSize="sm">Aperçu limité aux premiers passages. Les balises, styles et illustrations sont conservés dans le fichier exporté.</Text>
+            <Text fontSize="sm">Aperçu limité à 5 000 caractères. Les compteurs couvrent tous les passages du livre. Les balises, styles et illustrations sont conservés dans le fichier exporté.</Text>
             <details>
                 <summary>Découpage du livre par section</summary>
                 {outline.map(item => <Text key={item.path} fontSize="sm" overflowWrap="anywhere">
@@ -106,8 +107,14 @@ export default function BookTranslation({ engine, source, target }: Props) {
             {!busy && resume === pair && <Text fontSize="sm">Reprise disponible tant que ce livre reste ouvert dans cet onglet.</Text>}
         </VStack>}
         <Stack direction={["column", null, "row"]}>
-            <Textarea aria-label="Livre original" placeholder="Aperçu du livre" minH="14rem" value={book?.original || ""} readOnly />
-            <Textarea aria-label="Livre traduit" placeholder="Traduction" minH="14rem" value={translation?.preview || ""} readOnly />
+            <Stack flex="1" minW={0} spacing={1}>
+                <Textarea aria-label="Livre original" placeholder="Aperçu du livre" minH="14rem" value={book?.original || ""} readOnly />
+                <CharacterCount count={book?.characters ?? 0} />
+            </Stack>
+            <Stack flex="1" minW={0} spacing={1}>
+                <Textarea aria-label="Livre traduit" placeholder="Traduction" minH="14rem" value={translation?.preview || ""} readOnly />
+                <CharacterCount count={translation?.characters ?? 0} />
+            </Stack>
         </Stack>
         <Stack direction={["column", null, "row"]}>
             <Button colorScheme="lingva" isDisabled={!!busy || !book}
