@@ -18,7 +18,6 @@
     "@emotion/react": "^11",
     "@emotion/styled": "^11",
     "apollo-server-micro": "^2.25.2",
-    "cheerio": "^1.0.0-rc.11",
     "entities": "4.3.0",
     "fflate": "0.8.4",
     "framer-motion": "^6",

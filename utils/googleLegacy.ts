@@ -1,10 +1,30 @@
 import type { NextApiResponse } from "next";
 import { LangCode, mapGoogleCode } from "lingva-scraper";
 import request, { Endpoint } from "lingva-scraper/dist/utils/request";
-import { load } from "cheerio";
 
-// Use the historical transport directly. Its high-level API reads a global
-// provider and collapses rate limits and parsing failures into the same null.
+// Lingva's information RPC already returns the translated sentences. Use it
+// directly instead of requesting the mobile HTML page as a second step.
+function translatedText(data: unknown): string {
+    if (typeof data !== "string") throw Error();
+    for (const line of data.split("\n")) {
+        if (!line.trimStart().startsWith("[[")) continue;
+        const rows = JSON.parse(line);
+        const row = rows.find((item: unknown[]) => item?.[0] === "wrb.fr" && item[1] === "MkEWBc");
+        if (!row) continue;
+        const groups = JSON.parse(row[2])?.[1]?.[0];
+        if (!Array.isArray(groups) || !groups.length) throw Error();
+        return groups.map(group => {
+            const parts = group?.[5];
+            if (!Array.isArray(parts) || !parts.length) throw Error();
+            return parts.map((part, index) => {
+                if (typeof part?.[0] !== "string" || !part[0].length) throw Error();
+                return (index && part[2] === true ? " " : "") + part[0];
+            }).join("");
+        }).join("\n");
+    }
+    throw Error();
+}
+
 export async function googleResponse(res: NextApiResponse, source: LangCode<"source">,
     target: LangCode<"target">, text: string, confirmed: unknown) {
     if (process.env.LINGVA_ENABLE_GOOGLE_SCRAPER !== "1")
@@ -18,12 +38,11 @@ export async function googleResponse(res: NextApiResponse, source: LangCode<"sou
         for (const piece of pieces) {
             if (res.destroyed) return;
             if (!/\p{L}/u.test(piece)) { translation += piece; continue; }
-            const query = encodeURIComponent(piece.trim());
-            const { data } = await request(Endpoint.TEXT).with({
-                source: mapGoogleCode(source), target: mapGoogleCode(target), query
-            }).promise;
-            const value = typeof data === "string" && load(data)(".result-container").first().text().trim();
-            if (!value || value.includes("#af-error-page")) throw Error();
+            const args = JSON.stringify([[piece.trim(), mapGoogleCode(source), mapGoogleCode(target), true], [null]]);
+            const body = "f.req=" + encodeURIComponent(JSON.stringify([[["MkEWBc", args, null, "generic"]]]));
+            const { data } = await request(Endpoint.INFO).with({ body }).promise;
+            const value = translatedText(data).trim();
+            if (!value) throw Error();
             translation += piece.replace(piece.trim(), () => value);
         }
         return res.json({ translation, info: null, audio: {} });
