@@ -63,3 +63,20 @@ it("rejects a ZIP footer with a zeroed directory size", () => {
     file.fill(0, file.length - 10, file.length - 6);
     expect(() => checkZipDirectory(file, 1)).toThrow();
 });
+
+it("keeps a UTF-8 BOM in the exported subtitles only", async () => {
+    const plan = textPlan("WEBVTT\r\n\r\n00:00.000 --> 00:01.000\r\nHello", "vtt", true);
+    expect(plan.segments).toEqual(["Hello"]);
+    const result = plan.render(["Bonjour"]);
+    const reader = new FileReader();
+    const bytes = await new Promise<Uint8Array>(resolve => {
+        reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+        reader.readAsArrayBuffer(result.data);
+    });
+    expect(Array.from(bytes.slice(0, 3))).toEqual([239, 187, 191]);
+    expect(result.preview.startsWith("WEBVTT")).toBe(true);
+});
+it("never processes a book or an unknown extension as plain text", () => {
+    expect(() => textPlan("some text", "epub")).toThrow();
+    expect(() => textPlan("some text", "pdf")).toThrow();
+});
