@@ -14,6 +14,7 @@ import {
     LangCode
 } from "lingva-scraper";
 import { getEnrichedTranslation, getPronunciationAudio } from "lingva-scraper/dist/server";
+import LanguageManager from "@components/LanguageManager";
 import DictionaryDetails from "@components/DictionaryDetails";
 import { HStack, IconButton, Stack, VStack } from "@chakra-ui/react";
 import { FaExchangeAlt } from "react-icons/fa";
@@ -190,6 +191,8 @@ const Page: NextPage<Props> = (props) => {
         <>
             <CustomHead home={props.type === ResponseType.HOME} />
 
+            {props.type === ResponseType.HOME && process.env.NEXT_PUBLIC_LINGVA_MANAGER === "1" &&
+                <LanguageManager />}
             <VStack px={[8, null, 24, 40]} w="full">
                 <HStack px={[1, null, 3, 4]} w="full">
                     <LangSelect
