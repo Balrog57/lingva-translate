@@ -109,6 +109,44 @@ function reconstruct(block: Slot[], parts: string[]) {
     return normalized(parts.map((s, i) => block[i].text.replace(block[i].text.trim(), () => s)).join(""));
 }
 
+// Send boundaries, never the XHTML. Only accept one nonempty translation
+// per slot in source order. A lost or duplicated marker triggers realignment.
+async function markedBlock(block: Slot[], send: Send, limit: number) {
+    if (block.filter(slot => slot.marked).length < 2 || block.some(slot => slot.text.includes("[["))) return;
+    const input = block.map((slot, i) => (i ? "[[T" + i + "]]" : "") + slot.text).join("").trim();
+    if (input.length > limit) return;
+    const answer = await send(input);
+    const tokens = answer.split(/(\[\[T\d+\]\])/g);
+    if (tokens.length !== block.length * 2 - 1) return;
+    const parts: string[] = [];
+    for (let i = 0; i < block.length; i++) {
+        if (i && tokens[i * 2 - 1] !== "[[T" + i + "]]") return;
+        const part = tokens[i * 2].trim();
+        if (!letters.test(part) || /\[\[|\]\]|<[^>]+>/.test(part)) return;
+        parts.push(part);
+    }
+    return recoverLayout(block, parts, await send(phrase(block)));
+}
+
+// Validate both marker hints and isolated fragments against the whole translation.
+function recoverLayout(block: Slot[], parts: string[], sentence: string) {
+    const source = phrase(block);
+    let whole = normalized(sentence);
+    if (!/[.!?。！？]$/u.test(source)) whole = whole.replace(/[.!?。！？]$/u, "");
+    if (reconstruct(block, parts) === whole) return { parts, fallback: false };
+    const words = whole.split(" ");
+    const counts = parts.map(part => normalized(part).split(" ").length);
+    if (counts.reduce((sum, n) => sum + n, 0) !== words.length) return;
+    let offset = 0;
+    const adjusted = counts.map(count => {
+        const value = words.slice(offset, offset + count).join(" ");
+        offset += count;
+        return value;
+    });
+    if (adjusted.every(value => letters.test(value)) && reconstruct(block, adjusted) === whole)
+        return { parts: adjusted, fallback: true };
+}
+
 async function align(block: Slot[], send: Send) {
     const sentence = await send(phrase(block));
     if (block.length === 1) return { parts: [sentence], fallback: false };
@@ -171,7 +209,7 @@ async function align(block: Slot[], send: Send) {
                 return { parts: attempt, fallback: false };
         }
     }
-    return { parts, fallback: true };
+    return recoverLayout(block, parts, sentence) ?? { parts, fallback: true };
 }
 
 function encoding(bytes: Uint8Array) {
@@ -194,15 +232,17 @@ function encodeLike(source: Uint8Array, value: string) {
 }
 
 // Prefer complete sentences. Fall back to word boundaries for oversized sentences.
-export function bookChunks(input: string) {
+export function bookChunks(input: string, limit = 1200) {
+    if (![600, 900, 1200].includes(limit)) throw new RangeError("Taille de passage invalide");
+    const pattern = new RegExp(String.raw`[\s\S]{1,${limit}}(?:\s+|$)|[\s\S]{1,${limit}}`, "gu");
     const chunks: string[] = [];
     let current = "";
     for (const sentence of input.split(/(?<=[.!?…])(?=\s)|(?<=[。！？])/u)) {
-        if (current && current.length + sentence.length > 1200) {
+        if (current && current.length + sentence.length > limit) {
             chunks.push(current);
             current = "";
         }
-        const pieces = sentence.match(/[\s\S]{1,1200}(?:\s+|$)|[\s\S]{1,1200}/gu) || [];
+        const pieces = sentence.match(pattern) || [];
         if (pieces.length > 1) chunks.push(...pieces.slice(0, -1));
         current += pieces[pieces.length - 1] || "";
     }
@@ -271,8 +311,9 @@ export function epubPlan(bytes: Uint8Array) {
     let lastPair = "";
     const original = sections.flatMap(s => s.blocks.map(phrase)).join("\n").slice(0, 5000);
 
-    async function translate(from: string, target: string, send: Send, progress: Progress, signal: AbortSignal, engine = "libretranslate") {
-        const pair = engine + ":" + from + ":" + target;
+    async function translate(from: string, target: string, send: Send, progress: Progress, signal: AbortSignal,
+        engine = "libretranslate", { chunkSize = 1200, useContext = true } = {}) {
+        const pair = JSON.stringify([engine, from, target, chunkSize, useContext]);
         if (lastPair !== pair) cache.clear();
         lastPair = pair;
         let done = 0;
@@ -286,13 +327,13 @@ export function epubPlan(bytes: Uint8Array) {
             if (signal.aborted) throw new DOMException("Annulé", "AbortError");
             const key = engine === "libretranslate" ? input : JSON.stringify([context, input]);
             if (cache.has(key)) return cache.get(key)!;
-            const pieces = bookChunks(input);
+            const pieces = bookChunks(input, chunkSize);
             const translated: string[] = [];
             for (const piece of pieces) {
                 if (signal.aborted) throw new DOMException("Annulé", "AbortError");
                 if (!letters.test(piece)) { translated.push(piece); continue; }
                 const value = engine === "libretranslate" ? await send(piece.trim()) :
-                    await send(piece.trim(), (context + translated.join("")).slice(-800));
+                    await send(piece.trim(), useContext ? (context + translated.join("")).slice(-800) : "");
                 if (signal.aborted) throw new DOMException("Annulé", "AbortError");
                 if (!value?.trim()) throw invalid("traduction vide");
                 translated.push(piece.replace(piece.trim(), () => value.trim()));
@@ -308,9 +349,10 @@ export function epubPlan(bytes: Uint8Array) {
             if (language.length) copy[language[0]] = target.replace("_", "-");
             for (const block of blocks) {
                 progress(done, total, path);
-                const aligned = await align(block, translateText);
+                const marked = engine === "libretranslate" ? undefined : await markedBlock(block, translateText, chunkSize);
+                const aligned = marked ?? await align(block, translateText);
                 const translated = reconstruct(block, aligned.parts);
-                context = (context + "\n" + translated).slice(-800);
+                if (useContext) context = (context + "\n" + translated).slice(-800);
                 if (aligned.fallback) review.push({ path, original: phrase(block), translation: translated });
                 block.forEach((slot, i) => {
                     const value = slot.text.replace(slot.text.trim(), () => aligned.parts[i]);
@@ -335,5 +377,11 @@ export function epubPlan(bytes: Uint8Array) {
         return { preview: preview.join("\n").slice(0, 5000), data: new Blob([zip], { type: mime }), fallback: review.length, review };
     }
     const outline = sections.map(({ path, blocks }) => ({ path, count: blocks.length }));
-    return { outline, title, source, fixed, original, total, chapters: spine.size, translate };
+    function breakdown(limit: number) {
+        return sections.map(({ path, blocks }) => ({
+            path, count: blocks.length,
+            chunks: blocks.reduce((sum, block) => sum + bookChunks(phrase(block), limit).length, 0)
+        }));
+    }
+    return { outline, breakdown, title, source, fixed, original, total, chapters: spine.size, translate };
 }

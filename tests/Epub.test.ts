@@ -158,3 +158,75 @@ it("preserves the article of the complete sentence around an emphasized noun", a
     expect(strFromU8((await unpack(result.data))[path])).toContain("Il habite une <em>maison bleue</em> près du fleuve.");
     expect(result.fallback).toBe(0);
 });
+
+it("respects the selected book limit and does not leak context after it is disabled", async () => {
+    const text = "A".repeat(1500);
+    for (const limit of [600, 900, 1200]) {
+        const parts = bookChunks(text, limit);
+        expect(parts.join("")).toBe(text);
+        expect(parts[0]).toHaveLength(limit);
+    }
+    const plan = epubPlan(book("<p>First line.</p><p>" + text + "</p>"));
+    const send = jest.fn(async (value: string, context?: string) => value);
+    await plan.translate("en", "fr", send, jest.fn(), signal(), "ollama");
+    send.mockClear();
+    await plan.translate("en", "fr", send, jest.fn(), signal(), "ollama", { chunkSize: 600, useContext: false });
+    expect(send.mock.calls.length).toBeGreaterThan(2);
+    for (const [part, context] of send.mock.calls) {
+        expect(part.length).toBeLessThanOrEqual(600);
+        expect(context).toBe("");
+    }
+});
+
+it("uses ordered placeholders for multiple styles without exposing the original markup", async () => {
+    const plan = epubPlan(book('<p>The <em class="tone">blue</em> sky is <b>bright</b>.</p>'));
+    const requests: string[] = [];
+    const result = await plan.translate("en", "fr", async text => {
+        requests.push(text);
+        if (text === "The blue sky is bright") return "Le bleu du ciel est lumineux";
+        return text.includes("[[T1]]") ? "Le [[T1]]bleu[[T2]] du ciel est [[T3]]lumineux" : text;
+    }, jest.fn(), signal(), "ollama");
+    expect(requests.some(t => t.includes("[[T1]]"))).toBe(true);
+    expect(requests.join(" ")).not.toContain("class=");
+    expect(strFromU8((await unpack(result.data))[path])).toContain('<p>Le <em class="tone">bleu</em> du ciel est <b>lumineux</b>.</p>');
+});
+
+it.each(["A [[T1]]B", "A [[T2]] B [[T1]] C [[T3]] D", "A [[T1]] B [[T1]] C [[T3]] D"])(
+    "discards invalid markers and recovers original tag positions for %s", async bad => {
+        const plan = epubPlan(book("<p>My <i>blue</i> house is <b>here</b>.</p>"));
+        const translations: Record<string, string> = { "My blue house is here": "Ma maison bleue est ici", blue: "bleue", here: "ici" };
+        const result = await plan.translate("en", "fr", async text =>
+            text.includes("[[") ? bad : translations[text] || text, jest.fn(), signal(), "ollama");
+        const xml = strFromU8((await unpack(result.data))[path]);
+        expect(xml).not.toContain("[[");
+        expect(xml).toContain("<p>Ma maison <i>bleue</i> est <b>ici</b>.</p>");
+    });
+
+it("counts the real subdivisions of long paragraphs for each section", () => {
+    const plan = epubPlan(book("<p>" + "Z".repeat(1150) + "</p>"));
+    const chapter = (size: number) => plan.breakdown(size).find(item => item.path === path)!;
+    expect(chapter(600).chunks).toBe(chapter(1200).chunks + 1);
+});
+
+it("uses the unmarked sentence for agreement, keeping emphasis and the original final period", async () => {
+    const plan = epubPlan(book("<p>The <em>blue house</em> is near the <strong>river</strong>.</p>"));
+    const result = await plan.translate("en", "fr", async text => {
+        if (text.includes("[[T1]]")) return "Le [[T1]]maison bleue[[T2]] est proche de [[T3]]rivière";
+        if (text.startsWith("The blue house")) return "La maison bleue est près du fleuve.";
+        return text;
+    }, jest.fn(), signal(), "ollama");
+    expect(strFromU8((await unpack(result.data))[path])).toContain("<p>La <em>maison bleue</em> est près du <strong>fleuve</strong>.</p>");
+    expect(result.review).toHaveLength(1);
+});
+
+it("recovers a whole translated sentence after an empty marker and an unmatched synonym", async () => {
+    const plan = epubPlan(book("<p>The <em>blue house</em> is near the <strong>river</strong>.</p>"));
+    const map: Record<string, string> = {
+        "The blue house is near the river": "La maison bleue est près du fleuve.",
+        "The": "Le", "blue house": "maison bleue", "is near the": "est proche de", "river": "rivière"
+    };
+    const result = await plan.translate("en", "fr", async text =>
+        text.includes("[[T1]]") ? "La maison bleue [[T1]][[T2]] est près de la [[T3]]rivière." : map[text] || text,
+    jest.fn(), signal(), "ollama");
+    expect(strFromU8((await unpack(result.data))[path])).toContain("<p>La <em>maison bleue</em> est près du <strong>fleuve</strong>.</p>");
+});
