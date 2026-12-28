@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useReducer } from "react";
+import { Text } from "@chakra-ui/react";
+import { useRef, useState, useCallback, useEffect, useReducer } from "react";
 import { GetStaticPaths, GetStaticProps, NextPage } from "next";
 import { useRouter } from "next/router";
 import dynamic from "next/dynamic";
@@ -55,7 +56,8 @@ type Props = ({
         query: string
     }
 } | {
-    type: ResponseType.HOME
+    type: ResponseType.HOME,
+    local?: boolean
 }) & { availableLanguages?: AvailableLanguages };
 
 const Page: NextPage<Props> = (props) => {
@@ -64,6 +66,9 @@ const Page: NextPage<Props> = (props) => {
         dispatch
     ] = useReducer(langReducer, initialState);
 
+    const lastRequest = useRef("");
+    const [localInfo, setLocalInfo] = useState<TranslationInfo | null>(null);
+    const [message, setMessage] = useState("");
     const router = useRouter();
     const availableLanguages = props.availableLanguages ?? languageList;
 
@@ -88,7 +93,7 @@ const Page: NextPage<Props> = (props) => {
         dispatch({ type: Actions.SWITCH_LANGS, payload: { detectedSource } })
     ), []);
 
-    const changeRoute = useCallback((customQuery: string) => {
+    const changeRoute = useCallback(async (customQuery: string, automatic = false) => {
         if (isLoading || router.isFallback)
             return;
         if (!customQuery || customQuery === initialState.query)
@@ -100,6 +105,33 @@ const Page: NextPage<Props> = (props) => {
         localSetItem(LanguageType.SOURCE, source);
         localSetItem(LanguageType.TARGET, target);
 
+        if (props.type === ResponseType.HOME && props.local) {
+            const key = JSON.stringify({ source, target, query: customQuery });
+            if (automatic && lastRequest.current === key) return;
+            lastRequest.current = key;
+            setField("isLoading", true);
+            setMessage("");
+            setLocalInfo(null);
+            setField("translation", "");
+            setField("audio", {});
+            setField("pronunciation", {});
+            try {
+                const response = await fetch("/api/text", {
+                    method: "POST", headers: { "Content-Type": "application/json" }, body: key
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error);
+                setLocalInfo(data.info);
+                setField("translation", data.translation);
+                setField("audio", data.audio);
+                setField("pronunciation", data.info?.pronunciation || {});
+            } catch (error) {
+                setMessage(error instanceof Error ? error.message : "Traduction impossible.");
+            } finally {
+                setField("isLoading", false);
+            }
+            return;
+        }
         setField("isLoading", true);
         router.push(`/${source}/${target}/${encodeURIComponent(customQuery)}`);
     }, [isLoading, source, target, props, router, setField]);
@@ -172,7 +204,8 @@ const Page: NextPage<Props> = (props) => {
         updateDeps: props.type === ResponseType.ERROR ? props.initial : undefined
     });
 
-    const detectedSource = props.type === ResponseType.SUCCESS ? props.info?.detectedSource : undefined;
+    const details = props.type === ResponseType.SUCCESS ? props.info : localInfo;
+    const detectedSource = details?.detectedSource;
 
     const canSwitch = !isLoading && (source !== "auto" || !!detectedSource);
 
@@ -193,7 +226,7 @@ const Page: NextPage<Props> = (props) => {
             <VStack px={[8, null, 24, 40]} w="full">
                 <HStack px={[1, null, 3, 4]} w="full">
                     <LangSelect
-                        id="source"
+                        id="source" isDisabled={isLoading}
                         aria-label="Source language"
                         value={source}
                         detectedSource={detectedSource}
@@ -209,7 +242,7 @@ const Page: NextPage<Props> = (props) => {
                         isDisabled={!canSwitch}
                     />
                     <LangSelect
-                        id="target"
+                        id="target" isDisabled={isLoading}
                         aria-label="Target language"
                         value={target}
                         onChange={e => setLanguage(LanguageType.TARGET, e.target.value)}
@@ -241,7 +274,7 @@ const Page: NextPage<Props> = (props) => {
                         <AutoTranslateButton
                             isDisabled={isLoading}
                             // runs on effect update
-                            onAuto={useCallback(() => changeRoute(delayedQuery), [delayedQuery, changeRoute])}
+                            onAuto={useCallback(() => changeRoute(delayedQuery, true), [delayedQuery, changeRoute])}
                             w={["full", null, "auto"]}
                         />
                     </Stack>
@@ -258,7 +291,8 @@ const Page: NextPage<Props> = (props) => {
                         pronunciation={pronunciation.translation}
                     />
                 </Stack>
-                {props.type === ResponseType.SUCCESS && props.info && <DictionaryDetails info={props.info} />}
+                {message && <Text role="alert">{message}</Text>}
+                {details && <DictionaryDetails info={details} />}
             </VStack>
         </>
     );
@@ -281,6 +315,9 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
         return {
             props: {
                 type: ResponseType.HOME,
+                local: process.env.LINGVA_TRANSLATION_PROVIDER === "libretranslate" &&
+                    process.env.LINGVA_DICTIONARY_MODE !== "wiktionary" &&
+                    process.env.LINGVA_AUDIO_MODE !== "legacy" && process.env.LINGVA_ENABLE_LEGACY_AUDIO !== "true",
                 availableLanguages
             },
             revalidate: 60
