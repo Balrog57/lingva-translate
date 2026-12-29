@@ -222,6 +222,30 @@ it("isolates EPUB import and book settings from ordinary files", async () => {
     expect(size).toHaveValue("600");
 });
 
+it("offers Google only in the engine selector and waits for explicit translation", async () => {
+    const user = userEvent.setup();
+    const previous = global.fetch;
+    const fetchMock = jest.fn(async () => ({ json: async () => ({ "google-scraper": "externe", ollama: "local" }) }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    try {
+        render(<Page type={ResponseType.HOME} local />);
+        const engine = screen.getByRole("combobox", { name: "Moteur" });
+        await screen.findByText("Google Traduction · en ligne");
+        expect(engine).toHaveValue("libretranslate");
+        expect(screen.queryByRole("checkbox", { name: /Google/i })).toBeNull();
+        await user.selectOptions(engine, "google-scraper");
+        expect(engine).toHaveValue("google-scraper");
+        expect(screen.getByText(/Le scraper historique/)).toBeVisible();
+        expect(screen.queryByRole("checkbox", { name: /Google/i })).toBeNull();
+        await user.selectOptions(engine, "ollama");
+        expect(screen.queryByText(/Le scraper historique/)).toBeNull();
+        expect(engine).toHaveValue("ollama");
+        await user.selectOptions(engine, "libretranslate");
+        expect(engine).toHaveValue("libretranslate");
+        expect(fetchMock).not.toHaveBeenCalledWith("/api/text", expect.anything());
+    } finally { global.fetch = previous; }
+});
+
 it("allows more than 20000 characters by default", async () => {
     const { fireEvent } = await import("@testing-library/react");
     const previous = global.fetch;
@@ -241,6 +265,30 @@ it("allows more than 20000 characters by default", async () => {
         expect(fetchMock).not.toHaveBeenCalledWith("/api/text", expect.anything());
     } finally { global.fetch = previous; }
 });
+it("keeps all five configured engines independently selectable for text, documents and books", async () => {
+    const user = userEvent.setup();
+    const previous = global.fetch;
+    const models = { "google-scraper": "externe", ollama: "local", lmstudio: "studio", custom: "api" };
+    global.fetch = jest.fn(async () => ({ json: async () => models })) as unknown as typeof fetch;
+    try {
+        render(<Page type={ResponseType.HOME} local />);
+        await screen.findByText("Google Traduction · en ligne");
+        const select = screen.getByRole("combobox", { name: "Moteur" });
+        const tabs = ["Traduire le texte", "Traduire des fichiers", "Traduire un livre"];
+        const choices = ["ollama", "custom", "lmstudio"];
+        for (const [i, name] of tabs.entries()) {
+            await user.click(screen.getByRole("button", { name }));
+            for (const id of ["libretranslate", ...Object.keys(models), choices[i]]) {
+                await user.selectOptions(select, id);
+                expect(select).toHaveValue(id);
+            }
+        }
+        for (const [i, name] of tabs.entries()) {
+            await user.click(screen.getByRole("button", { name }));
+            expect(select).toHaveValue(choices[i]);
+        }
+    } finally { global.fetch = previous; }
+}, 20000);
 
 it("keeps local tools out of the default upstream home page", () => {
     render(<Page type={ResponseType.HOME} />);

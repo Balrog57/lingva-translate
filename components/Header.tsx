@@ -1,4 +1,5 @@
 import { languages, useUI } from "../locales";
+import LanguageManager from "./LanguageManager";
 import { FC } from "react";
 import Head from "next/head";
 import NextLink from "next/link";
@@ -40,6 +41,7 @@ const Header: FC<Props> = (props) => {
                 </Link>
             </NextLink>
             <HStack spacing={[1, 3]}>
+                {process.env.NEXT_PUBLIC_LINGVA_MANAGER === "1" && <LanguageManager />}
                 <ColorModeToggler
                     variant={useColorModeValue("outline", "solid")}
                 />

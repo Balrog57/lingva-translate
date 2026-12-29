@@ -77,10 +77,14 @@ export default function LocalDocument({ revision = 0, engine, kind, visible, sou
     }
 
     async function translate(value: string, signal: AbortSignal) {
+        const googleConfirmed = engine === "google-scraper";
+        if (googleConfirmed && !window.confirm(audio ?
+            t("Envoyer la transcription à Google ? Le fichier audio reste local.") :
+            t("Envoyer les passages de ce document à Google ? Le fichier lui-même reste local."))) return;
         setBusy("Traduction");
         setResult(undefined);
         const output = await translatePlan(word || textPlan(value, format, bom), async part => {
-            const data = await post("/api/local", JSON.stringify({ text: part, engine, source, target }), "application/json", signal);
+            const data = await post("/api/local", JSON.stringify({ text: part, engine, source, target, googleConfirmed }), "application/json", signal);
             return data.translation;
         }, (done, total) => setProgress(Math.floor(done * 100 / (total || 1))), passageLimit(engine));
         signal.throwIfAborted();
