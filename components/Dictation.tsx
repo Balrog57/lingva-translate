@@ -1,3 +1,4 @@
+import { useUI } from "../locales";
 import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Flex, FormLabel, Grid, Input, Select, Text } from "@chakra-ui/react";
 import { FaMicrophone, FaStop } from "react-icons/fa";
@@ -18,6 +19,7 @@ type Props = {
 };
 
 export default function Dictation({ visible, manualTranslation, busy, options, update, onAudio, onRecording }: Props) {
+    const { t } = useUI();
     const [profile, setProfile] = useState(Object.keys(presets)[0]);
     const [newName, setNewName] = useState("");
     const [profiles, setProfiles] = useState(presets);
@@ -173,59 +175,59 @@ export default function Dictation({ visible, manualTranslation, busy, options, u
 
     const locked = busy || state !== "idle";
     function select(label: string, key: "language" | "model" | "style" | "mic", items: Record<string, string>) {
-        return <FormLabel m={0} fontSize="sm">{label}
-            <Select aria-label={label} mt={1} value={options[key]} isDisabled={locked}
+        return <FormLabel m={0} fontSize="sm">{t(label)}
+            <Select aria-label={t(label)} mt={1} value={options[key]} isDisabled={locked}
                 onChange={event => save(profile, { ...options, [key]: event.target.value })}>
-                {Object.entries(items).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                {Object.entries(items).map(([value, name]) => <option key={value} value={value}>{key === "mic" && value ? name : t(name)}</option>)}
             </Select>
         </FormLabel>;
     }
     return <>
         <Grid templateColumns={["1fr", "repeat(2, minmax(0, 1fr))", "repeat(3, minmax(0, 1fr))"]} gap={3}>
-            <FormLabel m={0} fontSize="sm">Profil
-                <Select aria-label="Profil" mt={1} value={profile} isDisabled={locked}
+            <FormLabel m={0} fontSize="sm">{t("Profil")}
+                <Select aria-label={t("Profil")} mt={1} value={profile} isDisabled={locked}
                     onChange={e => save(e.target.value, profiles[e.target.value])}>
-                    {Object.keys(profiles).map(name => <option key={name}>{name}</option>)}
+                    {Object.keys(profiles).map(name => <option key={name} value={name}>{presets[name] ? t(name) : name}</option>)}
                 </Select>
             </FormLabel>
             {select("Modèle local", "model", Object.fromEntries(models.map(id => [id, names[id]])))}
             {select("Langue parlée", "language", { auto: "Détection automatique", fr: "Français", en: "Anglais" })}
             {select("Reformulation", "style", rewrite ? { off: "Aucune", clear: "Claire", formal: "Professionnelle", concise: "Concise" } : { off: "Aucune" })}
             {secure && select("Microphone", "mic", { "": "Par défaut", ...Object.fromEntries(mics.map(m => [m.deviceId, m.label])) })}
-            {secure && <Button alignSelf="end" isDisabled={locked} onClick={() => start(true)}>Lister les micros</Button>}
+            {secure && <Button alignSelf="end" isDisabled={locked} onClick={() => start(true)}>{t("Lister les micros")}</Button>}
         </Grid>
         <Flex gap={4} wrap="wrap">
             <Checkbox isDisabled={locked} isChecked={options.punctuation}
-                onChange={e => save(profile, { ...options, punctuation: e.target.checked })}>Ponctuation automatique</Checkbox>
+                onChange={e => save(profile, { ...options, punctuation: e.target.checked })}>{t("Ponctuation automatique")}</Checkbox>
             <Checkbox isDisabled={locked || manualTranslation} isChecked={!manualTranslation && options.translate}
-                onChange={e => save(profile, { ...options, translate: e.target.checked })}>Traduire automatiquement</Checkbox>
+                onChange={e => save(profile, { ...options, translate: e.target.checked })}>{t("Traduire automatiquement")}</Checkbox>
             {presets[profile] && <Button size="sm" variant="link" isDisabled={locked}
-                onClick={() => save(profile, { ...presets[profile], ...(!rewrite && { style: "off" }) })}>Réinitialiser le profil</Button>}
+                onClick={() => save(profile, { ...presets[profile], ...(!rewrite && { style: "off" }) })}>{t("Réinitialiser le profil")}</Button>}
         </Flex>
         <details>
-            <summary>Gérer mes profils</summary>
+            <summary>{t("Gérer mes profils")}</summary>
             <Flex mt={2} gap={2} wrap="wrap">
-                <Input aria-label="Nom du profil" placeholder="Nom du nouveau profil" maxLength={40}
+                <Input aria-label={t("Nom du profil")} placeholder={t("Nom du nouveau profil")} maxLength={40}
                     w="auto" value={newName} onChange={event => setNewName(event.target.value)} />
                 <Button isDisabled={locked || !newName.trim() || newName.trim() in profiles}
-                    onClick={() => { save(newName.trim(), options); setNewName(""); }}>Dupliquer le profil</Button>
+                    onClick={() => { save(newName.trim(), options); setNewName(""); }}>{t("Dupliquer le profil")}</Button>
                 {!presets[profile] && <Button isDisabled={locked} onClick={() =>
-                    save("Dictée fidèle", profiles["Dictée fidèle"], profile)}>Supprimer ce profil</Button>}
+                    save("Dictée fidèle", profiles["Dictée fidèle"], profile)}>{t("Supprimer ce profil")}</Button>}
             </Flex>
-            <Text fontSize="sm">Les réglages sont enregistrés dans ce navigateur pour chaque profil.</Text>
+            <Text fontSize="sm">{t("Les réglages sont enregistrés dans ce navigateur pour chaque profil.")}</Text>
         </details>
-        {options.style !== "off" && <Text fontSize="sm">Reformulation avec Qwen sur le serveur local. Vérifiez le résultat avec la transcription brute.</Text>}
+        {options.style !== "off" && <Text fontSize="sm">{t("Reformulation avec Qwen sur le serveur local. Vérifiez le résultat avec la transcription brute.")}</Text>}
         {secure ? <Flex gap={3} wrap="wrap" align="center">
             {state === "idle" ? <Button colorScheme="lingva" leftIcon={<FaMicrophone />} isDisabled={busy}
-                onClick={() => start()}>Dicter</Button> :
+                onClick={() => start()}>{t("Dicter")}</Button> :
                 <>
                     {state === "recording" && <Button colorScheme="red" leftIcon={<FaStop />}
-                        onClick={() => recorder.current?.stop()}>Arrêter et transcrire</Button>}
-                    <Button onClick={cancel}>Annuler la dictée</Button>
+                        onClick={() => recorder.current?.stop()}>{t("Arrêter et transcrire")}</Button>}
+                    <Button onClick={cancel}>{t("Annuler la dictée")}</Button>
                 </>}
-            <Text fontSize="sm" role="status">{state === "asking" ? "Autorisation du micro…" :
-                state === "recording" ? "● Enregistrement · " + elapsed + " s / 300 s" : "Alt + Maj + R · Échap pour annuler"}</Text>
-        </Flex> : <Text fontSize="sm">La dictée requiert HTTPS ou localhost et un navigateur compatible. L’import audio reste disponible.</Text>}
-        {issue && <Text role="alert">{issue}</Text>}
+            <Text fontSize="sm" role="status">{state === "asking" ? t("Autorisation du micro…") :
+                state === "recording" ? "● " + t("Enregistrement") + " · " + elapsed + " s / 300 s" : t("Alt + Maj + R · Échap pour annuler")}</Text>
+        </Flex> : <Text fontSize="sm">{t("La dictée requiert HTTPS ou localhost et un navigateur compatible. L’import audio reste disponible.")}</Text>}
+        {issue && <Text role="alert">{t(issue)}</Text>}
     </>;
 }

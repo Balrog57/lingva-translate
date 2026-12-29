@@ -1,3 +1,4 @@
+import { splitPassages, passageLimit } from "./limits";
 import type { NextApiResponse } from "next";
 import { LangCode, mapGoogleCode } from "lingva-scraper";
 import request, { Endpoint } from "lingva-scraper/dist/utils/request";
@@ -32,7 +33,7 @@ export async function googleResponse(res: NextApiResponse, source: LangCode<"sou
     if (confirmed !== true)
         return res.status(403).json({ error: "Confirmez l’envoi du texte à Google." });
 
-    const pieces = text.match(/[\s\S]{1,600}(?:\s+|$)|[\s\S]{1,600}/gu)!;
+    const pieces = splitPassages(text, passageLimit("google-scraper"));
     let translation = "";
     try {
         for (const piece of pieces) {

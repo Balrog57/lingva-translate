@@ -1,13 +1,7 @@
+import { splitPassages, passageLimit } from "./limits";
 import type { NextApiResponse } from "next";
 
-// URLs and credentials are exclusively provisioned by the administrator.
-export function engines() {
-    return {
-        ollama: { url: process.env.LINGVA_OLLAMA_URL, model: process.env.LINGVA_OLLAMA_MODEL || "qwen3.5:4b", key: undefined },
-        lmstudio: { url: process.env.LINGVA_LMSTUDIO_URL, model: process.env.LINGVA_LMSTUDIO_MODEL, key: process.env.LINGVA_LMSTUDIO_KEY },
-        custom: { url: process.env.LINGVA_CUSTOM_URL, model: process.env.LINGVA_CUSTOM_MODEL, key: process.env.LINGVA_CUSTOM_KEY }
-    };
-}
+import { engines } from "./engineSettings";
 
 export async function generate(engine: string, text: string, source: string, target: string,
     context: string, signal: AbortSignal) {
@@ -50,7 +44,7 @@ export async function llmResponse(res: NextApiResponse, engine: string, text: st
     const timer = setTimeout(cancel, 115000);
     res.once("close", cancel);
     try {
-        const parts = text.match(/[\s\S]{1,1200}(?:\s+|$)|[\s\S]{1,1200}/gu)!;
+        const parts = splitPassages(text, passageLimit(engine));
         let translation = "";
         for (const part of parts) {
             if (!/\p{L}/u.test(part)) { translation += part; continue; }

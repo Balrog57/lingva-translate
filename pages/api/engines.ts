@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { engines } from "@utils/llm";
+import { engines } from "@utils/engineSettings";
 
 export default function list(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader("Cache-Control", "no-store");

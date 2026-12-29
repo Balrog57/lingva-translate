@@ -1,4 +1,4 @@
-import { TEXT_LIMIT } from "@utils/limits";
+import { textLimit } from "@utils/limits";
 import { googleResponse } from "@utils/googleLegacy";
 import { llmResponse } from "@utils/llm";
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -13,10 +13,10 @@ export default async function text(req: NextApiRequest, res: NextApiResponse) {
         || process.env.LINGVA_AUDIO_MODE === "legacy" || process.env.LINGVA_ENABLE_LEGACY_AUDIO === "true")
         return res.status(503).json({ error: "Activez les moteurs locaux pour le texte, la voix et le dictionnaire." });
     const { source, target, query } = req.body ?? {};
-    if (typeof query !== "string" || !query.trim() || query.length > TEXT_LIMIT ||
+    if (typeof query !== "string" || !query.trim() || query.length > textLimit(req.body.engine) ||
         typeof source !== "string" || typeof target !== "string" ||
         !isValidCode(source, LanguageType.SOURCE) || !isValidCode(target, LanguageType.TARGET))
-        return res.status(400).json({ error: "Langues ou texte invalides (20 000 caractères maximum)." });
+        return res.status(400).json({ error: "Langues ou texte invalides." });
     const { engine = "libretranslate", context } = req.body;
     if (engine === "google-scraper")
         return googleResponse(res, source, target, query, req.body.googleConfirmed);

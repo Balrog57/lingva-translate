@@ -318,9 +318,9 @@ export function epubPlan(bytes: Uint8Array) {
     }
 
     async function translate(from: string, target: string, send: Send, progress: Progress, signal: AbortSignal,
-        engine = "libretranslate", { chunkSize = 1200, useContext = true } = {}) {
+        engine = "libretranslate", { chunkSize = 1200, useContext = true, revision = 0 } = {}) {
         const plain = engine === "libretranslate" || engine === "google-scraper";
-        const pair = JSON.stringify([engine, from, target, chunkSize, useContext]);
+        const pair = JSON.stringify([engine, from, target, chunkSize, useContext, revision]);
         if (lastPair !== pair) cache.clear();
         lastPair = pair;
         let done = 0;

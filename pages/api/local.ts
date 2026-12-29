@@ -1,11 +1,11 @@
-import { TEXT_LIMIT } from "@utils/limits";
+import { textLimit } from "@utils/limits";
 import { googleResponse } from "@utils/googleLegacy";
 import { llmResponse } from "@utils/llm";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { isValidCode, LanguageType } from "lingva-scraper";
 import { getConfiguredTranslation, translationProvider } from "lingva-scraper/dist/providers";
 
-export const config = { api: { bodyParser: { sizeLimit: "256kb" } } };
+export const config = { api: { bodyParser: { sizeLimit: "1mb" } } };
 
 export default async function translate(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader("Cache-Control", "no-store");
@@ -13,10 +13,10 @@ export default async function translate(req: NextApiRequest, res: NextApiRespons
     if (translationProvider() !== "libretranslate")
         return res.status(503).json({ error: "Activez LibreTranslate pour la traduction locale." });
     const { source, target, text } = req.body ?? {};
-    if (typeof text !== "string" || !text.trim() || text.length > TEXT_LIMIT ||
+    if (typeof text !== "string" || !text.trim() || text.length > textLimit(req.body.engine) ||
         typeof source !== "string" || typeof target !== "string" ||
         !isValidCode(source, LanguageType.SOURCE) || !isValidCode(target, LanguageType.TARGET))
-        return res.status(400).json({ error: "Langues ou texte invalides (20 000 caractères maximum)." });
+        return res.status(400).json({ error: "Langues ou texte invalides." });
 
     const { engine = "libretranslate", context } = req.body;
     if (engine === "google-scraper")
