@@ -37,6 +37,7 @@ export default function LocalDocument({ revision = 0, engine, source, target }: 
         setBom(false);
         if (!input) return;
         const ext = "." + input.name.split(".").pop()?.toLowerCase();
+        if (ext === ".epub") throw new Error(t("Ouvrez cet EPUB dans « Traduire un livre »."));
         if (!formats.includes(ext) || !input.size || input.size > DOCUMENT_MIB * 1024 * 1024)
             throw new Error(t("Format invalide, fichier vide ou trop volumineux."));
         {

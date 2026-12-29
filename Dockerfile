@@ -12,7 +12,11 @@ COPY --from=deps /usr/local/bin/node /usr/local/bin/node
 WORKDIR /opt/lingva
 COPY --chown=1032:1032 . .
 COPY --from=deps --chown=1032:1032 /opt/lingva/node_modules ./node_modules
-RUN chmod +x scripts/start-docker.sh && chown 1032:1032 /opt/lingva
+# Long books cross the upstream 250-request worker recycle boundary repeatedly.
+# Keep the bundled worker alive and retain Gunicorn's stalled-worker timeout.
+RUN grep -q -- '--max-requests 250 ' /app/scripts/entrypoint.sh \
+    && sed -i 's/--max-requests 250 /--max-requests 0 /' /app/scripts/entrypoint.sh \
+    && chmod +x scripts/start-docker.sh && chown 1032:1032 /opt/lingva
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 LINGVA_TRANSLATION_PROVIDER=libretranslate LINGVA_DICTIONARY_MODE=local LINGVA_DICTIONARY_LANGUAGES=en,fr
 LABEL org.opencontainers.image.source="https://github.com/Thana-Teros/lingva-translate"
 EXPOSE 3000

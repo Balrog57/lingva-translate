@@ -1,5 +1,6 @@
 import { useUI } from "../locales";
 import { textLimit, requestTooLarge, requestSizeError, REQUEST_BYTES } from "@utils/limits";
+import BookTranslation from "@components/BookTranslation";
 import { Button, Wrap, Text } from "@chakra-ui/react";
 import { FaRegFileAlt, FaMicrophone, FaBookOpen } from "react-icons/fa";
 import LocalDocument from "@components/LocalDocument";
@@ -265,11 +266,11 @@ const Page: NextPage<Props> = (props) => {
 
             <VStack px={[8, null, 24, 40]} w="full">
                 {props.type === ResponseType.HOME && props.local && <Wrap justify="center" spacing={3}>
-                    {["Traduire le texte", "Traduire des fichiers"].map((label, index) =>
-                        <Button key={label} aria-pressed={mode === (index)} variant="outline"
-                            colorScheme={mode === (index) ? "lingva" : "gray"}
-                            leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />][index]}
-                            onClick={() => openMode(index)}>{t(label)}</Button>)}
+                    {["Traduire le texte", "Traduire des fichiers", "Traduire un livre"].map((label, index) =>
+                        <Button key={label} aria-pressed={mode === (index === 2 ? 3 : index)} variant="outline"
+                            colorScheme={mode === (index === 2 ? 3 : index) ? "lingva" : "gray"}
+                            leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />, <FaBookOpen key="book" />][index]}
+                            onClick={() => openMode(index === 2 ? 3 : index)}>{t(label)}</Button>)}
                 </Wrap>}
                 <HStack px={[1, null, 3, 4]} w="full">
                     <LangSelect
@@ -351,6 +352,10 @@ const Page: NextPage<Props> = (props) => {
                 <div hidden={mode !== 1} style={{ width: "100%" }}>
                     <LocalDocument engine={engine} source={documentLanguages.source} target={documentLanguages.target} />
                 </div>
+                {bookEngine !== undefined && <div hidden={!reading} style={{ width: "100%" }}>
+                    <BookTranslation engine={bookEngine}
+                        source={bookLanguages.source} target={bookLanguages.target} />
+                </div>}
                 {mode === 0 && message && <Text role="alert">{translateError(message)}</Text>}
                 {mode === 0 && details && <DictionaryDetails info={details} />}
             </VStack>
