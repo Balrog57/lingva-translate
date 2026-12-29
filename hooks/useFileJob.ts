@@ -8,7 +8,7 @@ export async function post(url: string, body: BodyInit, type: string, signal: Ab
     signal.addEventListener("abort", cancel, { once: true });
     const timer = setTimeout(cancel, url === "/api/transcribe" || url.startsWith("/api/transcribe?") ? 190000 : 130000);
     try {
-        const response = await fetch(url, { method: "POST", body, signal: request.signal, headers: { "Content-Type": type } });
+        const response = await fetch(url, { method: "POST", cache: "no-store", body, signal: request.signal, headers: { "Content-Type": type } });
         const data = await response.json().catch(() => null);
         if (!response.ok || !data) throw new Error(data?.error || "Le serveur ne répond pas.");
         return data;
