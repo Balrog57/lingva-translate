@@ -9,3 +9,8 @@ Les réglages du serveur s’appliquent à tous. Préparer les ressources avant 
 La limite par défaut est de 20 Mio par document, livre ou fichier audio. Les passages sont envoyés au serveur. La reprise EPUB reste possible dans l’onglet ouvert. Aucun historique de traduction ni sauvegarde des passages dans IndexedDB.
 
 Sous Linux, `bash scripts/compose-auto.sh` sélectionne une configuration compatible. Sur la machine Intel de test, Whisper Turbo a gagné en rapidité avec OpenVINO. Argos, NLLB et Piper restent sur CPU avec ce matériel. CUDA et ROCm nécessitent une validation sur carte physique.
+
+
+## Whisper et Intel
+
+Pour chaque modèle souhaité, conserver les poids CTranslate2 de secours et installer les fichiers OpenVINO INT8 correspondants dans le volume. Tiny, Base et Small utilisent les dépôts `OpenVINO/whisper-<nom>-int8-ov` et les dossiers `share/openvino-<nom>` (nom en minuscules). Turbo utilise `OpenVINO/whisper-large-v3-turbo-int8-ov` dans `share/openvino-turbo`. La sélection est locale, sans téléchargement automatique. Le premier chargement GPU peut être plus lent.
