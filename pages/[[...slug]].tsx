@@ -2,6 +2,7 @@ import { useUI } from "../locales";
 import { textLimit, requestTooLarge, requestSizeError, REQUEST_BYTES } from "@utils/limits";
 import { Button, Wrap, Text } from "@chakra-ui/react";
 import { FaRegFileAlt, FaMicrophone, FaBookOpen } from "react-icons/fa";
+import LocalDocument from "@components/LocalDocument";
 import { useRef, useState, useCallback, useEffect, useReducer } from "react";
 import { GetStaticPaths, GetStaticProps, NextPage } from "next";
 import { useRouter } from "next/router";
@@ -71,6 +72,25 @@ const Page: NextPage<Props> = (props) => {
     ] = useReducer(langReducer, initialState);
 
     const engine: string = "libretranslate";
+    const [mode, setMode] = useState(0);
+    const [bookEngine, setBookEngine] = useState<string>();
+    const [bookLanguages, bookDispatch] = useReducer(langReducer, initialState);
+    const [documentEngine, setDocumentEngine] = useState<string>();
+    const [documentLanguages, documentDispatch] = useReducer(langReducer, initialState);
+    const reading = mode === 3;
+    const fileMode = reading || mode === 1;
+    const fileLanguages = reading ? bookLanguages : documentLanguages;
+    const fileDispatch = reading ? bookDispatch : documentDispatch;
+    function openMode(index: number) {
+        if ((index === 3 && bookEngine === undefined) || (index === 1 && documentEngine === undefined)) {
+            const setInitialEngine = index === 3 ? setBookEngine : setDocumentEngine;
+            const init = index === 3 ? bookDispatch : documentDispatch;
+            setInitialEngine(engine);
+            init({ type: Actions.SET_ALL, payload: { state: { ...initialState, source, target, isLoading: false } } });
+        }
+        setMode(index);
+    }
+    const google = false;
     const lastRequest = useRef<{ query: string, pair: string }>();
     const [localInfo, setLocalInfo] = useState<TranslationInfo | null>(null);
     const [message, setMessage] = useState("");
@@ -99,7 +119,7 @@ const Page: NextPage<Props> = (props) => {
     ), []);
 
     const changeRoute = useCallback(async (customQuery: string, automatic = false) => {
-        if (isLoading || router.isFallback)
+        if (mode !== 0 || isLoading || router.isFallback)
             return;
         if (props.type === ResponseType.HOME && props.local && customQuery.length > textLimit(engine)) return;
         if (!customQuery || customQuery === initialState.query)
@@ -153,7 +173,7 @@ const Page: NextPage<Props> = (props) => {
         }
         setField("isLoading", true);
         router.push(`/${source}/${target}/${encodeURIComponent(customQuery)}`);
-    }, [engine, isLoading, source, target, props, router, setField, t]);
+    }, [engine, mode, isLoading, source, target, props, router, setField, t]);
 
     useEffect(() => {
         if (router.isFallback)
@@ -229,8 +249,9 @@ const Page: NextPage<Props> = (props) => {
     const canSwitch = !isLoading && (source !== "auto" || !!detectedSource);
 
     useHotkeys("ctrl+shift+s, command+shift+s, ctrl+shift+f, command+shift+f", () => (
-        canSwitch && switchLanguages(detectedSource)
-    ), [canSwitch, detectedSource, switchLanguages]);
+        fileMode ? fileLanguages.source !== "auto" && fileDispatch({ type: Actions.SWITCH_LANGS, payload: {} }) :
+            canSwitch && switchLanguages(detectedSource)
+    ), [fileMode, fileDispatch, fileLanguages.source, canSwitch, detectedSource, switchLanguages]);
 
     // parse existing code with opposite exceptions in order to flatten to the standards
     const queryLang = source === "auto" && !!detectedSource
@@ -243,14 +264,22 @@ const Page: NextPage<Props> = (props) => {
             <CustomHead home={props.type === ResponseType.HOME} />
 
             <VStack px={[8, null, 24, 40]} w="full">
+                {props.type === ResponseType.HOME && props.local && <Wrap justify="center" spacing={3}>
+                    {["Traduire le texte", "Traduire des fichiers"].map((label, index) =>
+                        <Button key={label} aria-pressed={mode === (index)} variant="outline"
+                            colorScheme={mode === (index) ? "lingva" : "gray"}
+                            leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />][index]}
+                            onClick={() => openMode(index)}>{t(label)}</Button>)}
+                </Wrap>}
                 <HStack px={[1, null, 3, 4]} w="full">
                     <LangSelect
                         id="source" isDisabled={isLoading}
                         aria-label={t("Source language")}
-                        value={source}
-                        detectedSource={detectedSource}
-                        onChange={e => setLanguage(LanguageType.SOURCE, e.target.value)}
-                        langs={availableLanguages.source}
+                        value={fileMode ? fileLanguages.source : source}
+                        detectedSource={fileMode ? undefined : detectedSource}
+                        onChange={e => fileMode ? fileDispatch({ type: Actions.SET_SOURCE, payload: { code: e.target.value } }) :
+                            setLanguage(LanguageType.SOURCE, e.target.value)}
+                        langs={google ? languageList.source : availableLanguages.source}
                     />
                     <Tooltip hasArrow shouldWrapChildren label={t("Switch languages")}>
                     <IconButton
@@ -258,19 +287,20 @@ const Page: NextPage<Props> = (props) => {
                         icon={<FaExchangeAlt />}
                         colorScheme="lingva"
                         variant="ghost"
-                        onClick={() => switchLanguages(detectedSource)}
-                        isDisabled={!canSwitch}
+                        onClick={() => fileMode ? fileDispatch({ type: Actions.SWITCH_LANGS, payload: {} }) : switchLanguages(detectedSource)}
+                        isDisabled={fileMode ? fileLanguages.source === "auto" : !canSwitch}
                     />
                     </Tooltip>
                     <LangSelect
                         id="target" isDisabled={isLoading}
                         aria-label={t("Target language")}
-                        value={target}
-                        onChange={e => setLanguage(LanguageType.TARGET, e.target.value)}
-                        langs={availableLanguages.target}
+                        value={fileMode ? fileLanguages.target : target}
+                        onChange={e => fileMode ? fileDispatch({ type: Actions.SET_TARGET, payload: { code: e.target.value } }) :
+                            setLanguage(LanguageType.TARGET, e.target.value)}
+                        langs={google ? languageList.target : availableLanguages.target}
                     />
                 </HStack>
-                <Stack direction={["column", null, "row"]} w="full" display={"flex"}>
+                <Stack direction={["column", null, "row"]} w="full" display={mode === 0 ? "flex" : "none"}>
                     <TranslationArea
                         id="query"
                         countLimit={props.type === ResponseType.HOME && props.local && Number.isFinite(textLimit(engine)) ? textLimit(engine) : undefined}
@@ -318,8 +348,11 @@ const Page: NextPage<Props> = (props) => {
                         pronunciation={pronunciation.translation}
                     />
                 </Stack>
-                {message && <Text role="alert">{translateError(message)}</Text>}
-                {details && <DictionaryDetails info={details} />}
+                <div hidden={mode !== 1} style={{ width: "100%" }}>
+                    <LocalDocument engine={engine} source={documentLanguages.source} target={documentLanguages.target} />
+                </div>
+                {mode === 0 && message && <Text role="alert">{translateError(message)}</Text>}
+                {mode === 0 && details && <DictionaryDetails info={details} />}
             </VStack>
         </>
     );
