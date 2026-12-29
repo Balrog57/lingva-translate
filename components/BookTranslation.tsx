@@ -70,7 +70,7 @@ export default function BookTranslation({ engine, source, target }: Props) {
         <Input aria-label="Livre EPUB" type="file" p={1} accept=".epub" isDisabled={!!busy}
             onChange={event => {
                 const input = event.target.files?.[0];
-                run("Lecture", signal => select(input, signal));
+                run("Lecture", signal => select(input, signal), false);
             }} />
         <Stack direction={["column", null, "row"]} align={["stretch", null, "center"]} spacing={4}>
             <Text as="label" htmlFor="book-size" fontSize="sm">Taille maximale des passages</Text>
