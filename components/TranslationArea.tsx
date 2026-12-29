@@ -1,3 +1,5 @@
+import { useUI } from "../locales";
+import CharacterCount from "./CharacterCount";
 import { FC } from "react";
 import {
     VStack,
@@ -26,7 +28,8 @@ type Props =  {
     [key: string]: any
 };
 
-const TranslationArea: FC<Props> = ({ value, onChange, onSubmit, readOnly, audio, canCopy, isLoading, pronunciation, ...props }) => {
+const TranslationArea: FC<Props> = ({ value, onChange, onSubmit, readOnly, audio, canCopy, isLoading, pronunciation, countLimit, ...props }) => {
+    const { t } = useUI();
     const { hasCopied, onCopy } = useClipboard(value);
     const { audioExists, isAudioPlaying, onAudioClick } = useAudioFromBuffer(audio);
     const spinnerProps = {
@@ -71,24 +74,19 @@ const TranslationArea: FC<Props> = ({ value, onChange, onSubmit, readOnly, audio
                 }}
                 {...props}
             />
-            <HStack
-                position={!pronunciation ? "absolute" : undefined}
-                pointerEvents={!pronunciation ? "none" : undefined}
-                bottom={0}
-                left={0}
-                right={0}
-            >
-                <HStack justify="space-between" px={5} h={useBreakpointValue([12, null, 14]) ?? 12} w="0px" flex={1}>
+            <HStack>
+                <HStack justify="space-between" px={[2, 5]} h={useBreakpointValue([12, null, 14]) ?? 12} w="0px" flex={1}>
                     <Tooltip label={pronunciation}>
-                        <Text opacity={0.75} whiteSpace="nowrap" overflow="hidden" textOverflow="ellipsis">
+                        <Text flex={1} minW={0} opacity={0.75} whiteSpace="nowrap" overflow="hidden" textOverflow="ellipsis">
                             {pronunciation}
                         </Text>
                     </Tooltip>
-                    <HStack pointerEvents="auto">
+                    <CharacterCount count={value.length} limit={countLimit} />
+                    <HStack flexShrink={0}>
                         {canCopy && (
-                            <Tooltip label={hasCopied ? "Copied!" : "Copy to clipboard"}>
+                            <Tooltip hasArrow shouldWrapChildren label={hasCopied ? t("Copied!") : t("Copy to clipboard")}>
                                 <IconButton
-                                    aria-label="Copy to clipboard"
+                                    aria-label={t("Copy to clipboard")}
                                     icon={hasCopied ? <FaCheck /> : <FaCopy />}
                                     onClick={onCopy}
                                     colorScheme="lingva"
@@ -97,9 +95,9 @@ const TranslationArea: FC<Props> = ({ value, onChange, onSubmit, readOnly, audio
                                 />
                             </Tooltip>
                         )}
-                        <Tooltip label={isAudioPlaying ? "Stop audio" : "Play audio"}>
+                        <Tooltip hasArrow shouldWrapChildren label={isAudioPlaying ? t("Stop audio") : t("Play audio")}>
                             <IconButton
-                                aria-label={isAudioPlaying ? "Stop audio" : "Play audio"}
+                                aria-label={isAudioPlaying ? t("Stop audio") : t("Play audio")}
                                 icon={isAudioPlaying ? <FaStop /> : <FaPlay />}
                                 onClick={onAudioClick}
                                 colorScheme="lingva"
@@ -115,7 +113,7 @@ const TranslationArea: FC<Props> = ({ value, onChange, onSubmit, readOnly, audio
                 inset={0}
                 m="auto !important"
                 thickness="3px"
-                label="Loading translation"
+                label={t("Loading translation")}
                 {...spinnerProps}
             />}
         </VStack>
