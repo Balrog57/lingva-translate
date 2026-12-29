@@ -1,0 +1,42 @@
+import { execFile } from "child_process";
+import { authorized } from "@utils/engineSettings";
+import { promisify } from "util";
+import type { NextApiRequest, NextApiResponse } from "next";
+
+const run = promisify(execFile);
+const python = "/app/venv/bin/python";
+const script = "scripts/languages.py";
+let busy = "";
+let error = "";
+
+export default async function resources(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
+    const token = process.env.LINGVA_ADMIN_TOKEN || "";
+    const admin = req.method === "POST";
+    if (!admin && req.method !== "GET") return res.status(405).end();
+    if (admin && !authorized(req))
+        return res.status(403).json({ error: "Clé d’administration incorrecte." });
+    const { action, id } = req.body ?? {};
+    if (!admin || action === "list") {
+        try {
+            const { stdout } = await run(python, [script, "list"], { timeout: 15000 });
+            const inventory = JSON.parse(stdout);
+            if (admin) return res.json({ ...inventory, busy, error, enabled: true });
+            const items = inventory.items
+                .filter((item: { installed: boolean }) => item.installed === true)
+                .map(({ id, size }: { id: string, size: number }) => ({ id, size, installed: true }));
+            return res.json({ items, enabled: token.length >= 24 });
+        } catch {
+            return res.status(503).json({ error: "Inventaire indisponible sur ce serveur." });
+        }
+    }
+    if (typeof id !== "string" || !/^(dict:[a-z]+|model:[a-zA-Z_-]+:[a-zA-Z_-]+)$/.test(id) ||
+        !["install", "remove"].includes(action)) return res.status(400).json({ error: "Commande invalide." });
+    if (busy) return res.status(409).json({ error: "Une opération est déjà en cours." });
+    busy = id;
+    error = "";
+    void run(python, [script, action, id], { timeout: 7200000, maxBuffer: 8 * 1024 * 1024 })
+        .catch(() => { error = "Échec de l’opération sur " + id + ". Vérifiez le réseau, le disque et les langues requises."; })
+        .finally(() => { busy = ""; });
+    return res.status(202).json({ busy });
+}

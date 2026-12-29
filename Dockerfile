@@ -19,6 +19,7 @@ COPY --from=deps --chown=1032:1032 /opt/lingva/node_modules ./node_modules
 # Keep the bundled worker alive and retain Gunicorn's stalled-worker timeout.
 RUN grep -q -- '--max-requests 250 ' /app/scripts/entrypoint.sh \
     && sed -i 's/--max-requests 250 /--max-requests 0 /' /app/scripts/entrypoint.sh \
+    && cat scripts/engine/worker_exit.py >> /app/scripts/gunicorn_conf.py \
     && chmod +x scripts/start-docker.sh && chown 1032:1032 /opt/lingva
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 LINGVA_TRANSLATION_PROVIDER=libretranslate LINGVA_DICTIONARY_MODE=local LINGVA_DICTIONARY_LANGUAGES=en,fr
 LABEL org.opencontainers.image.source="https://github.com/Thana-Teros/lingva-translate"
