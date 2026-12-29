@@ -75,7 +75,7 @@ export default function LocalDocument({ source, target }: Props) {
             accept={documents.join(",")} isDisabled={!!busy}
             onChange={event => {
                 const input = event.target.files?.[0];
-                run("Lecture", signal => select(input, signal));
+                run("Lecture", signal => select(input, signal), false);
             }} />
         {word && <Text fontSize="sm">Aperçu des fragments de texte. La mise en page est conservée dans le DOCX exporté.</Text>}
         <Stack direction={["column", null, "row"]}>
