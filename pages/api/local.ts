@@ -1,3 +1,5 @@
+import { isNllb } from "@utils/nllbVersions";
+import { nllbResponse } from "@utils/nllb";
 import { textLimit } from "@utils/limits";
 import { googleResponse } from "@utils/googleLegacy";
 import { llmResponse } from "@utils/llm";
@@ -13,12 +15,13 @@ export default async function translate(req: NextApiRequest, res: NextApiRespons
     res.setHeader("Cache-Control", "no-store");
     if (req.method !== "POST") return res.status(405).end();
     const { source, target, text, engine = translationProvider(), context, googleConfirmed, useContext } = req.body ?? {};
-    if (!engineEnabled(engine)) return res.status(503).json({ error: "Translation provider is unavailable. Check the server configuration." });
+    if (!isNllb(engine) && !engineEnabled(engine)) return res.status(503).json({ error: "Translation provider is unavailable. Check the server configuration." });
     if (typeof text !== "string" || !text.trim() || text.length > textLimit(engine) ||
         typeof source !== "string" || typeof target !== "string" ||
         !isValidCode(source, LanguageType.SOURCE) || !isValidCode(target, LanguageType.TARGET))
         return res.status(400).json({ error: "Langues ou texte invalides." });
 
+    if (isNllb(engine)) return nllbResponse(res, source, target, text, engine);
     if (engine === "google-scraper")
         return googleResponse(res, source, target, text, googleConfirmed);
     if (engine !== "libretranslate" && engine !== "google-cloud")

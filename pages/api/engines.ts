@@ -1,6 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { availableEngines, engineEnabled } from "@utils/translationEngines";
 import { getAvailableLanguages } from "lingva-scraper";
+import { nllbAvailable } from "@utils/nllb";
+
 
 export default async function list(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader("Cache-Control", "no-store");
@@ -11,5 +13,7 @@ export default async function list(req: NextApiRequest, res: NextApiResponse) {
         try { return res.json(await getAvailableLanguages(engine)); }
         catch { return res.status(503).json({ error: "Translation provider language list is unavailable" }); }
     }
-    res.json(availableEngines());
+    const available = availableEngines();
+    for (const entry of await nllbAvailable()) available[entry.engine] = entry.name;
+    res.json(available);
 }

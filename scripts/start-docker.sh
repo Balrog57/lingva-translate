@@ -12,15 +12,30 @@ if [[ "$(id -u)" == 0 ]]; then
             exit 1
         fi
     fi
+    if [[ "${LINGVA_OPENVINO:-0}" == 1 && -c /dev/dri/renderD128 ]]; then
+        render_gid=$(stat -c %g /dev/dri/renderD128)
+        getent group "$render_gid" >/dev/null || groupadd -g "$render_gid" lingva-render
+        usermod -aG "$render_gid" libretranslate
+    fi
+    if [[ "${LINGVA_NLLB:-0}" == 1 ]]; then
+        mkdir -p /models/nllb
+        if ! gosu libretranslate test -w /models/nllb; then
+            chown 1032:1032 /models/nllb || echo "NLLB directory is read-only" >&2
+        fi
+    fi
     exec gosu libretranslate "$0" "$@"
 fi
 # The upstream service account has /nonexistent in /etc/passwd; gosu resets HOME.
 export HOME=/home/libretranslate
 
+nllb_pid=""
 engine_pid=""
 app_pid=""
 dictionary_pid=""
+speech_pid=""
 cleanup() {
+    if [[ -n "$nllb_pid" ]]; then kill "$nllb_pid" 2>/dev/null || true; fi
+    if [[ -n "$speech_pid" ]]; then kill "$speech_pid" 2>/dev/null || true; fi
     if [[ -n "$app_pid" ]]; then kill "$app_pid" 2>/dev/null || true; fi
     if [[ -n "$engine_pid" ]]; then kill "$engine_pid" 2>/dev/null || true; fi
     if [[ -n "$dictionary_pid" ]]; then kill "$dictionary_pid" 2>/dev/null || true; fi
@@ -104,7 +119,23 @@ if [[ "${LINGVA_DICTIONARY_MODE:-off}" == local ]]; then
         dictionary_pid=$!
     fi
 fi
-node node_modules/next/dist/bin/next build
+# Docker recreates this writable layer on image or environment changes.
+# Only reuse a completed build on restart of the same container.
+if [[ ! -s .next/BUILD_ID || ! -f .next/lingva-ready || "${LINGVA_FORCE_BUILD:-0}" == 1 ]]; then
+    rm -f .next/lingva-ready
+    node node_modules/next/dist/bin/next build
+    touch .next/lingva-ready
+fi
+if [[ "${LINGVA_PIPER:-0}" == 1 && -d /opt/piper ]]; then
+    PYTHONPATH="/opt/piper:/opt/piper-languages" /app/venv/bin/python scripts/speech.py &
+    speech_pid=$!
+fi
+if [[ "${LINGVA_NLLB:-0}" == 1 ]]; then
+    /app/venv/bin/python scripts/nllb.py &
+    nllb_pid=$!
+else
+    export LINGVA_NLLB=0
+fi
 node node_modules/next/dist/bin/next start --port "${PORT:-3000}" &
 app_pid=$!
 if [[ -n "$engine_pid" ]]; then

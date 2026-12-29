@@ -207,13 +207,15 @@ it("shows alert correctly on error", async () => {
 
 it("isolates EPUB import and book settings from ordinary files", async () => {
     const user = userEvent.setup();
-    render(<Page type={ResponseType.HOME} local />);
+    render(<Page type={ResponseType.HOME} />);
     const files = screen.getByRole("button", { name: "Traduire des fichiers" });
     const books = screen.getByRole("button", { name: "Traduire un livre" });
     await user.click(files);
     expect(screen.getByLabelText("Fichier texte")).toHaveAttribute("accept", ".txt,.srt,.vtt,.docx");
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
     await user.click(books);
     expect(screen.getByLabelText("Livre EPUB")).toHaveAttribute("accept", ".epub");
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
     const size = screen.getByLabelText("Taille maximale des passages");
     await user.selectOptions(size, "600");
     await user.click(files);
@@ -269,9 +271,12 @@ it("keeps all five configured engines independently selectable for text, documen
     const user = userEvent.setup();
     const previous = global.fetch;
     const models = { "google-scraper": "externe", ollama: "local", lmstudio: "studio", custom: "api" };
-    global.fetch = jest.fn(async () => ({ json: async () => models })) as unknown as typeof fetch;
+    global.fetch = jest.fn(async (url: string) => ({ json: async () => url === "/api/dictation" ? { models: ["turbo"] } : models })) as unknown as typeof fetch;
     try {
-        render(<Page type={ResponseType.HOME} local />);
+        render(<Page type={ResponseType.HOME} local availableLanguages={{
+            source: { auto: "Detect", en: "English", fr: "French" },
+            target: { en: "English", fr: "French" }
+        } as any} />);
         await screen.findByText("Google Traduction · en ligne");
         const select = screen.getByRole("combobox", { name: "Moteur" });
         const tabs = ["Traduire le texte", "Traduire des fichiers", "Traduire un livre"];
@@ -281,17 +286,45 @@ it("keeps all five configured engines independently selectable for text, documen
             for (const id of ["libretranslate", ...Object.keys(models), choices[i]]) {
                 await user.selectOptions(select, id);
                 expect(select).toHaveValue(id);
+                expect(document.querySelectorAll("#target option")).toHaveLength(id === "libretranslate" ? 2 : i === 0 ? 133 : 9);
+                if (id !== "libretranslate") expect(document.querySelector("#source option[value=ar]")).not.toBeNull();
             }
         }
         for (const [i, name] of tabs.entries()) {
             await user.click(screen.getByRole("button", { name }));
             expect(select).toHaveValue(choices[i]);
         }
+        await user.click(screen.getByRole("button", { name: "Transcrire l’audio" }));
+        for (const id of ["libretranslate", "ollama", "custom", "lmstudio"]) {
+            await user.selectOptions(select, id);
+            expect(document.querySelectorAll("#voice-target option")).toHaveLength(id === "libretranslate" ? 2 : 9);
+        }
     } finally { global.fetch = previous; }
 }, 20000);
 
-it("keeps local tools out of the default upstream home page", () => {
-    render(<Page type={ResponseType.HOME} />);
-    expect(screen.queryByRole("button", { name: "Traduire des fichiers" })).toBeNull();
-    expect(screen.queryByLabelText("Moteur")).toBeNull();
+it("offers NLLB pairs independently of LibreTranslate and Google", async () => {
+    const user = userEvent.setup();
+    const previous = global.fetch;
+    global.fetch = jest.fn(async () => ({ json: async () => ({ nllb: "NLLB-200", "google-scraper": "externe" }) })) as unknown as typeof fetch;
+    try {
+        render(<Page type={ResponseType.HOME} local availableLanguages={{
+            source: { auto: "Detect", en: "English", fr: "French" },
+            target: { en: "English", fr: "French" }
+        } as any} />);
+        await screen.findByText("NLLB-200 · 600M · local");
+        const select = screen.getByRole("combobox", { name: "Moteur" });
+        await user.selectOptions(select, "nllb");
+        const from = document.querySelector<HTMLSelectElement>("#source")!;
+        const to = document.querySelector<HTMLSelectElement>("#target")!;
+        expect(to.options.length).toBe(123);
+        await user.selectOptions(from, "es");
+        await user.selectOptions(to, "de");
+        expect(from.value).toBe("es");
+        expect(to.value).toBe("de");
+        await user.selectOptions(select, "google-scraper");
+        expect(to.options.length).toBe(133);
+        await user.selectOptions(select, "libretranslate");
+        expect(to.options.length).toBe(2);
+        expect(from.value).toBe("auto");
+    } finally { global.fetch = previous; }
 });

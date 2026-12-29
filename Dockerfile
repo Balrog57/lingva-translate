@@ -13,6 +13,15 @@ RUN if [ "$WITH_WHISPER" = "1" ]; then apt-get update && apt-get install -y --no
 ENV LINGVA_WHISPER_PYTHON=/opt/whisper/bin/python
 COPY --from=deps /usr/local/bin/node /usr/local/bin/node
 WORKDIR /opt/lingva
+# Reuse the bundled Argos ONNX runtime without changing its dependencies.
+ARG WITH_PIPER=0
+RUN if [ "$WITH_PIPER" = "1" ]; then /app/venv/bin/python -m pip install --no-cache-dir --no-deps --target=/opt/piper piper-tts==1.9.3 pathvalidate==3.3.1; fi
+ARG WITH_OPENVINO=0
+RUN if [ "$WITH_OPENVINO" = "1" ]; then \
+    apt-get update -qq && apt-get install -y --no-install-recommends intel-opencl-icd && rm -rf /var/lib/apt/lists/* && \
+    /opt/whisper/bin/pip install --no-cache-dir openvino-genai==2026.5.1.0; fi
+# Offline text frontends for Japanese, Mandarin and Korean Piper voices.
+RUN if [ "$WITH_PIPER" = "1" ]; then /app/venv/bin/python -m pip install --no-cache-dir --target=/opt/piper-languages --only-binary=:all: pyopenjtalk-plus==0.4.1.post11 "numpy==1.26.4" pypinyin==0.55.0 unicode-rbnf sentence-stream jamo==0.4.1; fi
 COPY --chown=1032:1032 . .
 COPY --from=deps --chown=1032:1032 /opt/lingva/node_modules ./node_modules
 # Long books cross the upstream 250-request worker recycle boundary repeatedly.

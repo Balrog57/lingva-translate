@@ -1,10 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { execFile } from "child_process";
-import path from "path";
+import { reserveSpeech, finishSpeech, enqueueSpeech } from "@utils/whisperWorker";
 import { installedModels } from "../../utils/installedModels";
 
 export const config = { api: { bodyParser: false } };
-let busy = false;
+
 
 export default async function transcribe(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader("Cache-Control", "no-store");
@@ -13,12 +12,13 @@ export default async function transcribe(req: NextApiRequest, res: NextApiRespon
     const id = req.query?.model ?? "tiny";
     const language = req.query?.language ?? "auto";
     if (typeof id !== "string" || !["tiny", "base", "small", "turbo"].includes(id)
-        || typeof language !== "string" || !["auto", "fr", "en"].includes(language))
+        || typeof language !== "string" || !["auto", "fr", "en", "it", "es", "de", "pt", "ja", "ko", "zh"].includes(language))
         return res.status(400).json({ error: "Modèle ou langue invalide." });
     const model = installedModels()[id];
     if (!model) return res.status(503).json({ error: "Modèle Whisper local non configuré." });
-    if (busy) return res.status(429).json({ error: "Transcription en cours. Réessayez dans un instant." });
-    busy = true;
+    if (!reserveSpeech()) return res.status(429).json({ error: "Transcription en cours. Réessayez dans un instant." });
+    const controller = new AbortController();
+    res.once("close", () => controller.abort());
     try {
         const chunks: Buffer[] = [];
         let size = 0;
@@ -32,21 +32,13 @@ export default async function transcribe(req: NextApiRequest, res: NextApiRespon
         if (!(data.length >= 4 && data.readUInt32BE(0) === 0x1a45dfa3) && !["RIFF", "fLaC", "OggS"].includes(magic) && data.toString("latin1", 4, 8) !== "ftyp"
             && !magic.startsWith("ID3") && !(data[0] === 255 && (data[1] & 224) === 224))
             return res.status(400).json({ error: "Format audio non reconnu." });
-        const text = await new Promise<string>((resolve, reject) => {
-            const child = execFile(process.env.LINGVA_WHISPER_PYTHON || "python3",
-                [path.join(process.cwd(), "scripts", "transcribe.py"), model, language],
-                { timeout: 180000, windowsHide: true, env: { ...process.env, HF_HUB_OFFLINE: "1", PYTHONUTF8: "1" } },
-                (error, stdout) => error ? reject(error) : resolve(stdout.trim()));
-            const stop = () => { if (!res.writableEnded) child.kill(); };
-            res.once("close", stop);
-            child.once("close", () => res.removeListener("close", stop));
-            child.stdin?.on("error", () => {}).end(data);
-        });
-        if (!text) return res.status(422).json({ error: "Aucune parole détectée." });
-        return res.json({ text });
+        const output = await enqueueSpeech(model, language, data, controller.signal);
+        const transcript = JSON.parse(output);
+        if (!transcript.text) return res.status(422).json({ error: "Aucune parole détectée." });
+        return res.json(transcript);
     } catch {
         return res.status(422).json({ error: "Vérifiez le modèle Whisper et le fichier audio (5 minutes maximum)." });
     } finally {
-        busy = false;
+        finishSpeech();
     }
 }
