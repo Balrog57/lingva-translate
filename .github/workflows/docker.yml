@@ -20,6 +20,12 @@ jobs:
         run: docker build -t lingva-under-test .
       - name: Run existing UI unit tests
         run: docker run --rm -e NODE_ENV=test --entrypoint node lingva-under-test node_modules/jest/bin/jest.js --runInBand --silent
+      - name: Test AI integrations with simulated HTTP providers
+        run: |
+          docker run --rm --network none --entrypoint /bin/sh lingva-under-test -c '
+            export LINGVA_BUILD_CPUS=2 NEXT_PUBLIC_SITE_DOMAIN=localhost NEXT_PUBLIC_LINGVA_MANAGER=1
+            node node_modules/next/dist/bin/next build && node tests/llm-http.cjs
+          '
       - name: Check offline preparation and Whisper runtime
         run: |
           docker run --rm --entrypoint /app/venv/bin/python lingva-under-test tests/test_offline.py
