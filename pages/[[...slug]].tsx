@@ -266,11 +266,11 @@ const Page: NextPage<Props> = (props) => {
 
             <VStack px={[8, null, 24, 40]} w="full">
                 {props.type === ResponseType.HOME && props.local && <Wrap justify="center" spacing={3}>
-                    {["Traduire le texte", "Traduire des fichiers", "Traduire un livre"].map((label, index) =>
-                        <Button key={label} aria-pressed={mode === (index === 2 ? 3 : index)} variant="outline"
-                            colorScheme={mode === (index === 2 ? 3 : index) ? "lingva" : "gray"}
-                            leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />, <FaBookOpen key="book" />][index]}
-                            onClick={() => openMode(index === 2 ? 3 : index)}>{t(label)}</Button>)}
+                    {["Traduire le texte", "Traduire des fichiers", "Transcrire l’audio", "Traduire un livre"].map((label, index) =>
+                        <Button key={label} aria-pressed={mode === index} variant="outline"
+                            colorScheme={mode === index ? "lingva" : "gray"}
+                            leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />, <FaMicrophone key="audio" />, <FaBookOpen key="book" />][index]}
+                            onClick={() => openMode(index)}>{t(label)}</Button>)}
                 </Wrap>}
                 <HStack px={[1, null, 3, 4]} w="full">
                     <LangSelect
@@ -349,9 +349,13 @@ const Page: NextPage<Props> = (props) => {
                         pronunciation={pronunciation.translation}
                     />
                 </Stack>
-                <div hidden={mode !== 1} style={{ width: "100%" }}>
-                    <LocalDocument engine={engine} source={documentLanguages.source} target={documentLanguages.target} />
-                </div>
+                {[1, 2].map(index => <div key={index} hidden={mode !== index} style={{ width: "100%" }}>
+                    <LocalDocument
+                        engine={index === 1 ? documentEngine ?? engine : engine}
+                        visible={mode === index} kind={index === 2 ? "audio" : "document"}
+                        source={index === 1 ? documentLanguages.source : source}
+                        target={index === 1 ? documentLanguages.target : target} />
+                </div>)}
                 {bookEngine !== undefined && <div hidden={!reading} style={{ width: "100%" }}>
                     <BookTranslation engine={bookEngine}
                         source={bookLanguages.source} target={bookLanguages.target} />
