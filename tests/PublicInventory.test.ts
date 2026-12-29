@@ -16,7 +16,7 @@ jest.mock("child_process", () => ({
 const original = process.env;
 const token = "test-inventory-admin-only";
 beforeEach(() => {
-    process.env = { ...original, LINGVA_ADMIN_TOKEN: token, LINGVA_ENABLE_GOOGLE_SCRAPER: "0" };
+    process.env = { ...original, NEXT_PUBLIC_LINGVA_MANAGER: "1", LINGVA_ADMIN_TOKEN: token, LINGVA_TRANSLATION_PROVIDER: "libretranslate", LINGVA_ENABLE_GOOGLE_SCRAPER: "0" };
 });
 afterEach(() => { process.env = original; });
 
@@ -42,10 +42,23 @@ it("requires a valid admin token for the full catalog", async () => {
     expect(res.json.mock.calls[0][0].items).toHaveLength(2);
 });
 
+it("disables the resource API when the manager flag is off", async () => {
+    process.env.NEXT_PUBLIC_LINGVA_MANAGER = "0";
+    expect((await call(resources, "GET")).json).toHaveBeenCalledWith({ items: [], enabled: false });
+    expect((await call(resources, "POST", token)).status).toHaveBeenCalledWith(403);
+});
+
 it("publishes only configured model names without credentials or endpoints", async () => {
     (engines as jest.Mock).mockReturnValue({
         ollama: { url: "http://internal", key: "secret", model: "configured" },
         custom: { url: "", model: "unavailable" }, lmstudio: { url: "http://internal", model: "" }
     });
-    expect((await call(list, "GET")).json).toHaveBeenCalledWith({ ollama: "configured" });
+    expect((await call(list, "GET")).json).toHaveBeenCalledWith({ libretranslate: "LibreTranslate", ollama: "configured" });
+});
+
+it("keeps only the embedded engine available in offline mode", async () => {
+    process.env.LINGVA_OFFLINE = "1";
+    process.env.LINGVA_ENABLE_GOOGLE_SCRAPER = "1";
+    process.env.LINGVA_GOOGLE_API_KEY = "test-key";
+    expect((await call(list, "GET")).json).toHaveBeenCalledWith({ libretranslate: "LibreTranslate" });
 });

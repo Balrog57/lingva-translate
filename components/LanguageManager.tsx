@@ -27,7 +27,8 @@ function AvailableEngines() {
     }, []);
     return <Stack spacing={2}>
         <Text fontWeight="semibold">{t("Modèles disponibles")}</Text>
-        <Text>{t("LibreTranslate · local")} · Argos</Text>
+        {models?.libretranslate && <Text>{t("LibreTranslate · local")} · Argos</Text>}
+        {models?.["google-cloud"] && <Text>Google Cloud Translation</Text>}
         {models?.["google-scraper"] && <Text>{t("Google Traduction · en ligne")}</Text>}
         {Object.entries({ ollama: "Ollama", lmstudio: "LM Studio", custom: "API compatible OpenAI" })
             .map(([id, name]) => models?.[id] && <Text key={id} overflowWrap="anywhere">{t(name)} · {models[id]}</Text>)}
@@ -66,6 +67,7 @@ function Settings({ onClose }: { onClose: () => void }) {
 
         let cancelled = false;
         let timer: ReturnType<typeof setTimeout>;
+        let previouslyBusy = false;
         async function load() {
             try {
                 const response = await fetch("/api/resources", adminKey ? {
@@ -76,6 +78,8 @@ function Settings({ onClose }: { onClose: () => void }) {
                 if (!response.ok) throw Error(state.error);
                 if (cancelled) return;
                 setData(state);
+                if (previouslyBusy && !state.busy) window.dispatchEvent(new CustomEvent("lingva-engines"));
+                previouslyBusy = !!state.busy;
                 if (state.busy) timer = setTimeout(load, 2000);
             } catch (e) {
                 if (!cancelled) setError(e instanceof Error ? e.message : t("Inventaire indisponible."));

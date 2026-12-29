@@ -1,8 +1,9 @@
 import { decodeHTMLStrict, decodeXML } from "entities";
 import { unzipSync, zipSync, Zippable } from "fflate";
 import { checkZipDirectory } from "./documents";
+import { splitPassages } from "./limits";
 
-type Slot = { index: number; text: string; marked: boolean };
+import { align, phrase, reconstruct, recoverLayout, Slot } from "./inlineText";
 type Section = { path: string; tokens: string[]; blocks: Slot[][]; language: number[] };
 type Send = (text: string, context?: string) => Promise<string>;
 type Progress = (done: number, total: number, path: string) => void;
@@ -14,7 +15,6 @@ const inline = new Set("a em i b strong abbr span sub sup del ins small mark q u
 const letters = /\p{L}/u;
 const entity = /&[a-zA-Z][a-zA-Z0-9]+;/g;
 const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const normalized = (s: string) => s.trim().replace(/[\r\n\t ]+/g, " ");
 const elements = (doc: Document, tag: string) => Array.from(doc.getElementsByTagNameNS("*", tag));
 const invalid = (part: string) => new Error("EPUB invalide ou non pris en charge · " + part);
 
@@ -101,14 +101,6 @@ function section(path: string, text: string, kind: string): Section {
     return { path, tokens, blocks, language };
 }
 
-function phrase(block: Slot[]) {
-    return normalized(block.map(s => s.text).join(""));
-}
-
-function reconstruct(block: Slot[], parts: string[]) {
-    return normalized(parts.map((s, i) => block[i].text.replace(block[i].text.trim(), () => s)).join(""));
-}
-
 // Send boundaries, never the XHTML. Only accept one nonempty translation
 // per slot in source order. A lost or duplicated marker triggers realignment.
 async function markedBlock(block: Slot[], send: Send, limit: number) {
@@ -126,90 +118,6 @@ async function markedBlock(block: Slot[], send: Send, limit: number) {
         parts.push(part);
     }
     return recoverLayout(block, parts, await send(phrase(block)));
-}
-
-// Validate both marker hints and isolated fragments against the whole translation.
-function recoverLayout(block: Slot[], parts: string[], sentence: string) {
-    const source = phrase(block);
-    let whole = normalized(sentence);
-    if (!/[.!?。！？]$/u.test(source)) whole = whole.replace(/[.!?。！？]$/u, "");
-    if (reconstruct(block, parts) === whole) return { parts, fallback: false };
-    const words = whole.split(" ");
-    const counts = parts.map(part => normalized(part).split(" ").length);
-    if (counts.reduce((sum, n) => sum + n, 0) !== words.length) return;
-    let offset = 0;
-    const adjusted = counts.map(count => {
-        const value = words.slice(offset, offset + count).join(" ");
-        offset += count;
-        return value;
-    });
-    if (adjusted.every(value => letters.test(value)) && reconstruct(block, adjusted) === whole)
-        return { parts: adjusted, fallback: true };
-}
-
-async function align(block: Slot[], send: Send) {
-    const sentence = await send(phrase(block));
-    if (block.length === 1) return { parts: [sentence], fallback: false };
-    // A decorated first letter belongs to the first translated word.
-    if (block.length === 2 && block[0].marked && Array.from(block[0].text).length === 1 &&
-        !/^\s/.test(block[1].text) && Array.from(sentence).length > 1) {
-        const [first, ...rest] = Array.from(sentence);
-        return { parts: [first, rest.join("")], fallback: false };
-    }
-    const parts = block.map(() => "");
-    let start = 0, pending = -1;
-    let valid = true;
-    for (let i = 0; i < block.length; i++) {
-        if (!block[i].marked) {
-            if (pending !== -1) { valid = false; break; }
-            pending = i;
-            continue;
-        }
-        const anchor = await send(normalized(block[i].text));
-        const haystack = sentence.toLowerCase();
-        let key = anchor.toLowerCase();
-        // An isolated noun phrase may gain an article absent from the marked span.
-        // Match only whole words and keep the article from the full translation.
-        if (pending >= 0 && !haystack.includes(key, start)) {
-            const noun = key.replace(/^(?:le|la|les|un|une|des|the|a|an)\s+/u, "");
-            const at = haystack.indexOf(noun, start);
-            if (noun !== key && at > start && /\s/u.test(haystack[at - 1]) &&
-                !/[\p{L}\p{N}]/u.test(haystack[at + noun.length] || "")) key = noun;
-        }
-        const position = haystack.indexOf(key, start);
-        if (position < 0 || haystack.indexOf(key, position + key.length) >= 0 ||
-            (pending < 0 && sentence.slice(start, position).trim())) { valid = false; break; }
-        if (pending >= 0) parts[pending] = sentence.slice(start, position).trim();
-        parts[i] = sentence.slice(position, position + key.length);
-        start = position + key.length;
-        pending = -1;
-    }
-    if (pending >= 0) parts[pending] = sentence.slice(start).trim();
-    else if (sentence.slice(start).trim()) valid = false;
-    if (valid && parts.every(p => letters.test(p)) &&
-        reconstruct(block, parts) === normalized(sentence))
-        return { parts, fallback: false };
-    // An adjective by itself may have the wrong gender. If both surrounding
-    // phrases match exactly, recover the inflected phrase from the sentence.
-    for (let i = 0; i < block.length; i++) parts[i] = await send(normalized(block[i].text));
-    const marked = block.findIndex(slot => slot.marked);
-    if (marked >= 0 && block.length <= 3 && block.filter(slot => slot.marked).length === 1 &&
-        marked <= 1 && marked >= block.length - 2) {
-        const left = marked === 1 ? parts[0] : "";
-        const right = marked < block.length - 1 ? parts[marked + 1] : "";
-        if (left.length + right.length < sentence.length &&
-            sentence.slice(0, left.length).toLowerCase() === left.toLowerCase() &&
-            sentence.slice(sentence.length - right.length).toLowerCase() === right.toLowerCase()) {
-            const middle = sentence.slice(left.length, sentence.length - right.length).trim();
-            const attempt = parts.slice();
-            if (left) attempt[0] = sentence.slice(0, left.length);
-            if (right) attempt[marked + 1] = sentence.slice(sentence.length - right.length);
-            attempt[marked] = middle;
-            if (letters.test(middle) && reconstruct(block, attempt) === normalized(sentence))
-                return { parts: attempt, fallback: false };
-        }
-    }
-    return recoverLayout(block, parts, sentence) ?? { parts, fallback: true };
 }
 
 function encoding(bytes: Uint8Array) {
@@ -233,8 +141,7 @@ function encodeLike(source: Uint8Array, value: string) {
 
 // Prefer complete sentences. Fall back to word boundaries for oversized sentences.
 export function bookChunks(input: string, limit = 1200) {
-    if (![600, 900, 1200].includes(limit)) throw new RangeError("Taille de passage invalide");
-    const pattern = new RegExp(String.raw`[\s\S]{1,${limit}}(?:\s+|$)|[\s\S]{1,${limit}}`, "gu");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1200) throw new RangeError("Taille de passage invalide");
     const chunks: string[] = [];
     let current = "";
     for (const sentence of input.split(/(?<=[.!?…])(?=\s)|(?<=[。！？])/u)) {
@@ -242,7 +149,7 @@ export function bookChunks(input: string, limit = 1200) {
             chunks.push(current);
             current = "";
         }
-        const pieces = sentence.match(pattern) || [];
+        const pieces = splitPassages(sentence, limit);
         if (pieces.length > 1) chunks.push(...pieces.slice(0, -1));
         current += pieces[pieces.length - 1] || "";
     }
@@ -319,7 +226,7 @@ export function epubPlan(bytes: Uint8Array) {
 
     async function translate(from: string, target: string, send: Send, progress: Progress, signal: AbortSignal,
         engine = "libretranslate", { chunkSize = 1200, useContext = true, revision = 0 } = {}) {
-        const plain = engine === "libretranslate" || engine === "google-scraper";
+        const plain = ["libretranslate", "google-scraper", "google-cloud"].includes(engine);
         const pair = JSON.stringify([engine, from, target, chunkSize, useContext, revision]);
         if (lastPair !== pair) cache.clear();
         lastPair = pair;

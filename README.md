@@ -8,6 +8,36 @@
 
 Free and open-source translation web application with configurable translation engines, automatic language detection, text-to-speech and dictionary information. This fork of [thedaviddelta/lingva-translate](https://github.com/thedaviddelta/lingva-translate) restores translation, pronunciation and dictionary support while keeping the Lingva interface and its REST and GraphQL APIs.
 
+## Integration branch
+
+This branch integrates contributions from [Balrog57](https://github.com/Balrog57) and the corresponding Lingva Scraper correction. Its development version is `0.4.0-integration.1`; the latest stable release is still 0.3.3.
+
+Testing uses the separate image `ghcr.io/thana-teros/lingva-translate:integration-balrog57`, which is published after the branch's Docker workflow succeeds. The existing Compose service, environment variables, port 3000 and model volume work with the integration image. To test it, change the image tag in the existing Compose file to `integration-balrog57`, then run `docker compose pull` and `docker compose up -d`. The `latest` and stable version tags are reserved for stable releases.
+
+New features include a localized interface, private-by-default POST translation from the home page, separate tabs for text, TXT/DOCX/SRT/VTT, EPUB and audio, optional Whisper transcription, additional LLM translation engines, offline startup and an optional administrator-controlled resource manager. Historical URLs and REST/GraphQL APIs use the deployment provider and remain supported.
+
+### Optional integration settings
+
+| Environment variable | Purpose |
+| --- | --- |
+| `LINGVA_ENABLE_GOOGLE_SCRAPER` | `1` enables explicit selection of the historical Google provider. The existing `LINGVA_TRANSLATION_PROVIDER=google-scraper` setting also enables it. The web interface asks before sending text to that provider. |
+| `LINGVA_GOOGLE_API_KEY` | Adds official Google Cloud Translation to the engine selector. The default provider is still selected by `LINGVA_TRANSLATION_PROVIDER`. |
+| `LINGVA_OLLAMA_URL`, `LINGVA_OLLAMA_MODEL`, `LINGVA_OLLAMA_KEY` | Optional Ollama server URL and model (default `qwen3.5:4b`), with an optional server-side bearer key. |
+| `LINGVA_LMSTUDIO_URL`, `LINGVA_LMSTUDIO_MODEL`, `LINGVA_LMSTUDIO_KEY` | Optional LM Studio OpenAI-compatible API base URL (usually ending in `/v1`), model and key. |
+| `LINGVA_CUSTOM_URL`, `LINGVA_CUSTOM_MODEL`, `LINGVA_CUSTOM_KEY` | Optional OpenAI-compatible translation API base URL (usually ending in `/v1`), model and key. |
+| `LINGVA_OFFLINE` | `1` requires the integrated LibreTranslate engine and preinstalled requested models and dictionaries. External translation and reformulation providers are disabled. |
+| `LINGVA_MANUAL_DOWNLOADS` | `1` permits administrator-initiated downloads even in offline mode. Leave unset for offline-only operation. |
+| `NEXT_PUBLIC_LINGVA_MANAGER` | `1` enables the resource and engine manager. Use HTTPS and a strong `LINGVA_ADMIN_TOKEN` of at least 24 characters. |
+| `LINGVA_ADMIN_TOKEN` | Server-side administrator credential. The manager protects configured required resources, including `LT_LOAD_ONLY` and default languages. |
+| `LINGVA_SETTINGS_DIR` | Persistent server settings directory. Defaults to `/home/libretranslate/.local`; protect this volume because saved API keys are stored there. |
+| `LINGVA_DOCUMENT_MIB` | Maximum source document size in MiB, defaults to 20. DOCX and EPUB additionally have decompressed size/entry limits. |
+| `LINGVA_WHISPER_MODEL` | Optional local faster-whisper model directory, mounted in the container, for the default `tiny` transcription profile. |
+| `LINGVA_WHISPER_MODELS` | Optional directory containing `base`, `small` and `turbo` faster-whisper model subdirectories. |
+
+The integration image includes the Whisper runtime. Speech-to-text is optional and requires a separate local faster-whisper model directory with `model.bin`, `tokenizer.json` and `config.json`. No Whisper model is downloaded automatically. Microphone capture requires HTTPS or a local browser origin. When the integrated LibreTranslate engine is selected, document translation uses the same automatic language detection as text translation. Mixed formatting in documents and books may require review of translated passages.
+
+For strictly offline testing, first prepare the required local models and dictionaries online. Restart with `LINGVA_OFFLINE=1`, preserve the volume and disconnect network access. For optional model management, set an explicit `LT_LOAD_ONLY` list to define the resources required at startup. Existing remote settings can remain stored, but cannot be used while offline.
+
 ## Features
 
 - **Translation:** choose self-hosted LibreTranslate, official Google Cloud Translation Basic or the legacy anonymous Google scraper. The available language list depends on the selected provider.

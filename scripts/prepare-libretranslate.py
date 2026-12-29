@@ -14,7 +14,7 @@ def normalized(code):
 
 
 def selection():
-    raw = os.environ.get("LT_LOAD_ONLY", "").strip()
+    raw = os.environ.get("LINGVA_CONFIGURED_LT_LOAD_ONLY", os.environ.get("LT_LOAD_ONLY", "")).strip()
     limited = bool(raw and raw.lower() != "all")
     required = {normalized(code.strip()) for code in raw.split(",") if code.strip()} if limited else {"en", "fr"}
     required.add("en")

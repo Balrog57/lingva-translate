@@ -6114,9 +6114,9 @@ lines-and-columns@^1.1.6:
   resolved "https://registry.yarnpkg.com/lines-and-columns/-/lines-and-columns-1.2.4.tgz#eca284f75d2965079309dc0ad9255abb2ebc1632"
   integrity sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==
 
-"lingva-scraper@file:vendor/lingva-scraper-1.3.2.tgz":
-  version "1.3.2"
-  resolved "file:vendor/lingva-scraper-1.3.2.tgz#aac758c34353a3c72effae09fe515ee0862ac206"
+"lingva-scraper@file:vendor/lingva-scraper-1.4.0-integration.1.tgz":
+  version "1.4.0-integration.1"
+  resolved "file:vendor/lingva-scraper-1.4.0-integration.1.tgz#b8d661bd6aaca6f58d66b9810798f1fb40de5cb6"
   dependencies:
     axios "^0.27.2"
     cheerio "^1.0.0-rc.11"

@@ -1,12 +1,14 @@
 import local from "../pages/api/local";
 import transcribe from "../pages/api/transcribe";
-import { getConfiguredTranslation, translationProvider } from "lingva-scraper/dist/providers";
+import { translationProvider } from "lingva-scraper/dist/providers";
+import { getTranslationWithDetection } from "lingva-scraper/dist/server";
 
 jest.mock("lingva-scraper/dist/providers", () => ({
-    getConfiguredTranslation: jest.fn(), translationProvider: jest.fn()
+    translationProvider: jest.fn()
 }));
+jest.mock("lingva-scraper/dist/server", () => ({ getTranslationWithDetection: jest.fn() }));
 
-const translate = getConfiguredTranslation as jest.Mock;
+const translate = getTranslationWithDetection as jest.Mock;
 const provider = translationProvider as jest.Mock;
 
 function request(text: string, method = "POST") {
@@ -46,11 +48,26 @@ it.each([["", 400], ["line\n".repeat(101), 413]])("rejects invalid input %#", as
 });
 
 it("never falls back to Google", async () => {
-    provider.mockReturnValue("google-scraper");
+    const old = process.env.LINGVA_ENABLE_GOOGLE_SCRAPER;
+    delete process.env.LINGVA_ENABLE_GOOGLE_SCRAPER;
     const res = response();
-    await local(request("secret"), res);
+    const req = request("secret");
+    req.body.engine = "google-scraper";
+    await local(req, res);
     expect(res.status).toHaveBeenCalledWith(503);
     expect(translate).not.toHaveBeenCalled();
+    if (old) process.env.LINGVA_ENABLE_GOOGLE_SCRAPER = old;
+});
+
+it("uses the shared detection helper for automatic document translation", async () => {
+    translate.mockResolvedValueOnce({ translation: "I love you" });
+    const req = request("je t'aime");
+    req.body.source = "auto";
+    req.body.target = "en";
+    const res = response();
+    await local(req, res);
+    expect(translate).toHaveBeenCalledWith("auto", "en", "je t'aime", "libretranslate");
+    expect(res.json).toHaveBeenCalledWith({ translation: "I love you" });
 });
 
 it("does not return a partial document after a model failure", async () => {

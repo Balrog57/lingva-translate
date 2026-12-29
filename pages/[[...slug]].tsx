@@ -30,6 +30,7 @@ import { useToastOnLoad } from "@hooks";
 import { extractSlug } from "@utils/slug";
 import langReducer, { Actions, initialState, State } from "@utils/reducer";
 import { localGetItem, localSetItem } from "@utils/storage";
+import { translationProvider } from "lingva-scraper/dist/providers";
 
 const AutoTranslateButton = dynamic(() => import("@components/AutoTranslateButton"), { ssr: false });
 
@@ -63,7 +64,7 @@ type Props = ({
 } | {
     type: ResponseType.HOME,
     local?: boolean
-}) & { availableLanguages?: AvailableLanguages };
+}) & { availableLanguages?: AvailableLanguages, defaultEngine?: string };
 
 const Page: NextPage<Props> = (props) => {
     const { t, error: translateError } = useUI();
@@ -72,7 +73,9 @@ const Page: NextPage<Props> = (props) => {
         dispatch
     ] = useReducer(langReducer, initialState);
 
-    const [engine, setEngine] = useState("libretranslate");
+    const defaultEngine = props.defaultEngine ?? "libretranslate";
+    const [engine, setEngine] = useState(defaultEngine);
+    const [localLanguages, setLocalLanguages] = useState<AvailableLanguages>(props.availableLanguages ?? languageList);
     const [revisions, setRevisions] = useState<Record<string, number>>({});
     const [models, setModels] = useState<Record<string, string>>({});
     useEffect(() => {
@@ -82,8 +85,14 @@ const Page: NextPage<Props> = (props) => {
             if (id) setRevisions(old => ({ ...old, [id]: (old[id] || 0) + 1 }));
             fetch("/api/engines").then(r => r.json()).then(available => {
                 setModels(available);
+                if (available.libretranslate && (event || defaultEngine !== "libretranslate")) {
+                    fetch("/api/engines?languages=libretranslate").then(r => {
+                        if (!r.ok) throw Error();
+                        return r.json();
+                    }).then(setLocalLanguages).catch(() => {});
+                }
                 if (!id || available[id]) return;
-                const reset = (current?: string) => current === id ? "libretranslate" : current;
+                const reset = (current?: string) => current === id ? defaultEngine : current;
                 setEngine(current => reset(current)!);
                 setDocumentEngine(reset);
                 setBookEngine(reset);
@@ -92,7 +101,7 @@ const Page: NextPage<Props> = (props) => {
         refresh();
         window.addEventListener("lingva-engines", refresh);
         return () => window.removeEventListener("lingva-engines", refresh);
-    }, [props]);
+    }, [props, defaultEngine]);
     const [mode, setMode] = useState(0);
     const [bookEngine, setBookEngine] = useState<string>();
     const [bookLanguages, bookDispatch] = useReducer(langReducer, initialState);
@@ -118,6 +127,7 @@ const Page: NextPage<Props> = (props) => {
     const [message, setMessage] = useState("");
     const router = useRouter();
     const availableLanguages = props.availableLanguages ?? languageList;
+    const shownLanguages = activeEngine === "libretranslate" ? localLanguages : languageList;
 
     const setField = useCallback(<T extends keyof State,>(key: T, value: State[T]) => (
         dispatch({ type: Actions.SET_FIELD, payload: { key, value }})
@@ -143,10 +153,10 @@ const Page: NextPage<Props> = (props) => {
     function chooseEngine(next: string) {
         const languages = fileMode ? fileLanguages : { source, target };
         const send = fileMode ? fileDispatch : dispatch;
-        if (next !== "google-scraper" && (!availableLanguages.source[languages.source] ||
-            !availableLanguages.target[languages.target])) {
-            const fallback = availableLanguages.target[initialState.target] ? initialState.target :
-                Object.keys(availableLanguages.target)[0] as LangCode<"target">;
+        const supported = next === "libretranslate" ? localLanguages : languageList;
+        if (!supported.source[languages.source] || !supported.target[languages.target]) {
+            const fallback = supported.target[initialState.target] ? initialState.target :
+                Object.keys(supported.target)[0] as LangCode<"target">;
             send({ type: Actions.SET_SOURCE, payload: { code: "auto" } });
             send({ type: Actions.SET_TARGET, payload: { code: fallback } });
         }
@@ -320,8 +330,9 @@ const Page: NextPage<Props> = (props) => {
                     <label>{t("Moteur")} <select aria-label={t("Moteur")} disabled={isLoading} value={activeEngine}
                         style={{ background: "transparent", maxWidth: "65vw", padding: 6 }}
                         onChange={event => chooseEngine(event.target.value)}>
-                        <option value="libretranslate">{t("LibreTranslate · local")}</option>
-                        {models["google-scraper"] && <option value="google-scraper">{t("Google Traduction · en ligne")}</option>}
+                        {(defaultEngine === "libretranslate" || models.libretranslate) && <option value="libretranslate">{t("LibreTranslate · local")}</option>}
+                        {(defaultEngine === "google-cloud" || models["google-cloud"]) && <option value="google-cloud">Google Cloud Translation</option>}
+                        {(defaultEngine === "google-scraper" || models["google-scraper"]) && <option value="google-scraper">{t("Google Traduction · en ligne")}</option>}
                         {Object.entries({ ollama: "Ollama", lmstudio: "LM Studio", custom: "API compatible OpenAI" })
                             .filter(([id]) => models[id])
                             .map(([id, name]) => <option key={id} value={id}>
@@ -333,6 +344,7 @@ const Page: NextPage<Props> = (props) => {
                     {t("Le scraper historique envoie le texte à Google par Internet après confirmation.")}
                     {mode === 2 && " " + t("La transcription reste locale. Cliquez sur Traduire pour l’envoyer.")}
                 </Text>}
+                {activeEngine === "google-cloud" && <Text fontSize="sm" textAlign="center">Google Cloud Translation · {t("en ligne")}</Text>}
                 <HStack px={[1, null, 3, 4]} w="full">
                     <LangSelect
                         id="source" isDisabled={isLoading}
@@ -341,7 +353,7 @@ const Page: NextPage<Props> = (props) => {
                         detectedSource={fileMode ? undefined : detectedSource}
                         onChange={e => fileMode ? fileDispatch({ type: Actions.SET_SOURCE, payload: { code: e.target.value } }) :
                             setLanguage(LanguageType.SOURCE, e.target.value)}
-                        langs={google ? languageList.source : availableLanguages.source}
+                        langs={shownLanguages.source}
                     />
                     <Tooltip hasArrow shouldWrapChildren label={t("Switch languages")}>
                     <IconButton
@@ -359,7 +371,7 @@ const Page: NextPage<Props> = (props) => {
                         value={fileMode ? fileLanguages.target : target}
                         onChange={e => fileMode ? fileDispatch({ type: Actions.SET_TARGET, payload: { code: e.target.value } }) :
                             setLanguage(LanguageType.TARGET, e.target.value)}
-                        langs={google ? languageList.target : availableLanguages.target}
+                        langs={shownLanguages.target}
                     />
                 </HStack>
                 <Stack direction={["column", null, "row"]} w="full" display={mode === 0 ? "flex" : "none"}>
@@ -445,9 +457,8 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
         return {
             props: {
                 type: ResponseType.HOME,
-                local: process.env.LINGVA_TRANSLATION_PROVIDER === "libretranslate" &&
-                    process.env.LINGVA_DICTIONARY_MODE !== "wiktionary" &&
-                    process.env.LINGVA_AUDIO_MODE !== "legacy" && process.env.LINGVA_ENABLE_LEGACY_AUDIO !== "true",
+                local: true,
+                defaultEngine: translationProvider(),
                 availableLanguages
             },
             revalidate: 60

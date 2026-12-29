@@ -10,7 +10,7 @@ const password = "admin-for-this-test-only-0000";
 const profile = { id: "custom", url: "http://internal:5678/v1", model: "test", key: "private-token" };
 
 beforeAll(() => {
-    process.env = { ...old, LINGVA_SETTINGS_DIR: dir, LINGVA_ADMIN_TOKEN: password, LINGVA_CUSTOM_MODEL: "initial" };
+    process.env = { ...old, NEXT_PUBLIC_LINGVA_MANAGER: "1", LINGVA_SETTINGS_DIR: dir, LINGVA_ADMIN_TOKEN: password, LINGVA_CUSTOM_MODEL: "initial" };
 });
 afterAll(() => {
     process.env = old;
@@ -25,6 +25,11 @@ async function request(body: object) {
 it("rejects unauthorized reads and writes", async () => {
     for (const action of ["save", "unlock", "reset", "models", "disable"])
         expect((await request({ ...profile, action, password: "wrong" })).status).toHaveBeenCalledWith(403);
+});
+it("requires the manager flag even with a valid administration token", async () => {
+    process.env.NEXT_PUBLIC_LINGVA_MANAGER = "0";
+    try { expect((await request({ action: "unlock" })).status).toHaveBeenCalledWith(403); }
+    finally { process.env.NEXT_PUBLIC_LINGVA_MANAGER = "1"; }
 });
 it("stores settings privately and never returns keys", async () => {
     const res = await request({ ...profile, action: "save" });

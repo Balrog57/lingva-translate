@@ -6,7 +6,7 @@ set -euo pipefail
 model_dir=/home/libretranslate/.local
 export LINGVA_DICTIONARY_DIR="${LINGVA_DICTIONARY_DIR:-$model_dir/share/lingva-dictionaries}"
 if [[ "$(id -u)" == 0 ]]; then
-    if [[ "$LINGVA_TRANSLATION_PROVIDER" == libretranslate && -z "${LINGVA_LIBRETRANSLATE_URL:-}" ]] || [[ "${LINGVA_DICTIONARY_MODE:-off}" == local ]]; then
+    if [[ "$LINGVA_TRANSLATION_PROVIDER" == libretranslate && -z "${LINGVA_LIBRETRANSLATE_URL:-}" ]] || [[ "${LINGVA_DICTIONARY_MODE:-off}" == local ]] || [[ "${NEXT_PUBLIC_LINGVA_MANAGER:-0}" == 1 ]]; then
         if ! mkdir -p "$model_dir" || ! find "$model_dir" -xdev \( ! -uid 1032 -o ! -gid 1032 \) -exec chown -h 1032:1032 '{}' +; then
             echo "Cannot initialize the LibreTranslate model volume at $model_dir (required UID/GID 1032:1032)." >&2
             exit 1
@@ -39,7 +39,8 @@ if [[ "${LINGVA_OFFLINE:-0}" == 1 ]]; then
         echo "Offline mode requires the bundled LibreTranslate service." >&2
         exit 1
     fi
-    export LINGVA_AUDIO_MODE=local LINGVA_ENABLE_LEGACY_AUDIO=false HF_HUB_OFFLINE=1
+    if [[ "${LINGVA_AUDIO_MODE:-local}" != off ]]; then export LINGVA_AUDIO_MODE=local; fi
+    export LINGVA_ENABLE_LEGACY_AUDIO=false HF_HUB_OFFLINE=1
     export LT_UPDATE_MODELS=false LT_INSTALL_MODELS=false
     if [[ "${LINGVA_DICTIONARY_MODE:-off}" != local ]]; then export LINGVA_DICTIONARY_MODE=off; fi
 fi
@@ -61,6 +62,7 @@ case "$LINGVA_TRANSLATION_PROVIDER" in
             /app/venv/bin/python /opt/lingva/scripts/prepare-libretranslate.py
             if [[ "${NEXT_PUBLIC_LINGVA_MANAGER:-}" == 1 && -n "${LINGVA_ADMIN_TOKEN:-}" && -n "${LT_LOAD_ONLY:-}" && "$LT_LOAD_ONLY" != all ]]; then
                 export GUNICORN_CMD_ARGS="--pid /tmp/lingva-engine.pid"
+                export LINGVA_CONFIGURED_LT_LOAD_ONLY="$LT_LOAD_ONLY"
                 export LT_LOAD_ONLY=""
             fi
             /app/scripts/entrypoint.sh &

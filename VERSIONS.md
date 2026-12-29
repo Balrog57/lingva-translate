@@ -1,5 +1,13 @@
 # Versions
 
+## 0.4.0-integration.1 (integration branch, unreleased)
+
+- Integrate Lingva Translate PRs #1–#7 and Lingva Scraper PR #1 on isolated integration branches.
+- Restore the legacy Google provider through the shared scraper package, preserve official Google Cloud and independent audio/dictionary modes, and use POST for interactive translations.
+- Add document, EPUB, Whisper and LLM support, with corrections for shared language detection, Word formatting, protected Argos resources and offline mode.
+- Bundle `vendor/lingva-scraper-1.4.0-integration.1.tgz` (SHA-256 `da9cbd1cf355126b8fd4e41bbd0a8706e6501fdbae2b0c74e7e08a58de0e45`).
+- The integration workflow publishes only `ghcr.io/thana-teros/lingva-translate:integration-balrog57` when its tests pass. The published 0.3.3 image is retained under its original tag and digest below.
+
 ## 0.3.3
 
 - Update the application footer with the 2026 Thana-Teros fork credit, preserving the original 2021 author credit and license link.

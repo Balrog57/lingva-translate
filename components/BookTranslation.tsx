@@ -4,6 +4,7 @@ import CharacterCount from "./CharacterCount";
 import { isValidCode, LanguageType } from "lingva-scraper";
 import { epubPlan } from "@utils/epub";
 import { useMemo, useState } from "react";
+import { passageLimit } from "@utils/limits";
 import { download, post, useFileJob } from "@hooks/useFileJob";
 import { Button, Checkbox,  Select, Progress, Stack, Text, Textarea, VStack } from "@chakra-ui/react";
 
@@ -17,16 +18,17 @@ export default function BookTranslation({ revision = 0, engine, source, target }
     const { t, locale, language, error: translateError } = useUI();
     const [chunkSize, setChunkSize] = useState(1200);
     const [useContext, setUseContext] = useState(true);
-    const supportsContext = engine !== "libretranslate" && engine !== "google-scraper";
+    const supportsContext = !["libretranslate", "google-scraper", "google-cloud"].includes(engine);
     const contextEnabled = supportsContext && useContext;
+    const effectiveChunkSize = Math.min(chunkSize, passageLimit(engine));
     const [file, setFile] = useState<File>();
     const [book, setBook] = useState<ReturnType<typeof epubPlan>>();
-    const outline = useMemo(() => book?.breakdown(chunkSize) ?? [], [book, chunkSize]);
+    const outline = useMemo(() => book?.breakdown(effectiveChunkSize) ?? [], [book, effectiveChunkSize]);
     const [chapter, setChapter] = useState("");
     const [resume, setResume] = useState("");
     const [fallback, setFallback] = useState(0);
     const [result, setResult] = useState<Result>();
-    const pair = JSON.stringify([revision, engine, source, target, chunkSize, contextEnabled]);
+    const pair = JSON.stringify([revision, engine, source, target, effectiveChunkSize, contextEnabled]);
     const { active, error, busy, progress, setProgress, run } = useFileJob(pair);
     const translation = result?.pair === pair ? result : undefined;
     const name = file?.name.replace(/\.[^.]+$/, "") || "document";
@@ -56,16 +58,16 @@ export default function BookTranslation({ revision = 0, engine, source, target }
         const googleConfirmed = engine === "google-scraper";
         if (googleConfirmed && !window.confirm(t("Envoyer les passages de ce livre à Google pour cette traduction ? Les images et le fichier EPUB restent locaux."))) return;
         setResult(undefined);
-        const from = source === "auto" && (googleConfirmed ? isValidCode(book.source, LanguageType.SOURCE) : ["en", "fr"].includes(book.source)) ? book.source : source;
+        const from = source === "auto" && isValidCode(book.source, LanguageType.SOURCE) && book.source !== "auto" ? book.source : source;
         if (from === target) throw new Error(t("Choisissez une langue cible différente de celle du livre."));
         setResume(pair);
         const output = await book.translate(from, target, async (part, context) => {
-            const data = await post("/api/local", JSON.stringify({ text: part, engine, googleConfirmed, context, source: from, target }), "application/json", signal);
+            const data = await post("/api/local", JSON.stringify({ text: part, engine, googleConfirmed, context, useContext: contextEnabled, source: from, target }), "application/json", signal);
             return data.translation;
         }, (done, total, path) => {
             setChapter(done + " / " + total + " · " + (path || t("Vérification de l’archive")));
             setProgress(Math.floor(done * 100 / total));
-        }, signal, engine, { chunkSize, useContext: contextEnabled, revision });
+        }, signal, engine, { chunkSize: effectiveChunkSize, useContext: contextEnabled, revision });
         signal.throwIfAborted();
         setFallback(output.fallback);
         setResult({ pair, ...output });
@@ -85,6 +87,7 @@ export default function BookTranslation({ revision = 0, engine, source, target }
                 value={chunkSize} onChange={event => setChunkSize(Number(event.target.value))}>
                 {[600, 900, 1200].map(n => <option key={n} value={n}>{n.toLocaleString(locale)} {t("caractères")}</option>)}
             </Select>
+            {effectiveChunkSize < chunkSize && <Text fontSize="sm">{effectiveChunkSize} {t("caractères par requête maximum")}</Text>}
             {supportsContext && <Checkbox isChecked={useContext} isDisabled={!!busy}
                 onChange={event => setUseContext(event.target.checked)}>{t("Utiliser le contexte précédent")}</Checkbox>}
         </Stack>

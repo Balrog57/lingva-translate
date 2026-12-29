@@ -6,10 +6,12 @@ import type { NextApiRequest } from "next";
 export function authorized(req: NextApiRequest) {
     const password = req.body?.password;
     const token = process.env.LINGVA_ADMIN_TOKEN || "";
-    return req.headers["content-type"]?.startsWith("application/json") && token.length >= 24 &&
+    return managerEnabled() && req.headers["content-type"]?.startsWith("application/json") && token.length >= 24 &&
         typeof password === "string" && Buffer.byteLength(password) === Buffer.byteLength(token) &&
         timingSafeEqual(Buffer.from(password), Buffer.from(token));
 }
+
+export const managerEnabled = () => process.env.NEXT_PUBLIC_LINGVA_MANAGER === "1";
 
 export const ids = ["ollama", "lmstudio", "custom"] as const;
 type Id = typeof ids[number];

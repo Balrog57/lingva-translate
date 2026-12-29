@@ -9,6 +9,21 @@ from types import SimpleNamespace
 
 
 class OfflineStartup(unittest.TestCase):
+    def test_manager_preserves_configured_language_constraints(self):
+        packages = Mock()
+        modules = {
+            "argostranslate": SimpleNamespace(package=packages),
+            "libretranslate.language": SimpleNamespace(iso2model=lambda code: code),
+            "minisbd": SimpleNamespace(download_models=Mock()),
+        }
+        script = Path(__file__).resolve().parents[1] / "scripts" / "prepare-libretranslate.py"
+        with patch.dict(sys.modules, modules), patch.dict(os.environ, {
+            "LT_LOAD_ONLY": "", "LINGVA_CONFIGURED_LT_LOAD_ONLY": "en,fr,de,es", "NEXT_PUBLIC_DEFAULT_TARGET_LANG": "it"
+        }, clear=True):
+            required, limited = runpy.run_path(str(script))["selection"]()
+            self.assertTrue(limited)
+            self.assertEqual(required, {"en", "fr", "de", "es", "it"})
+
     def test_existing_and_incomplete_volumes(self):
         packages = Mock()
         modules = {

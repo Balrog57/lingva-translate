@@ -1,7 +1,8 @@
 import { execFile } from "child_process";
-import { authorized } from "@utils/engineSettings";
+import { authorized, managerEnabled } from "@utils/engineSettings";
 import { promisify } from "util";
 import type { NextApiRequest, NextApiResponse } from "next";
+import { invalidateAvailableLanguages } from "lingva-scraper";
 
 const run = promisify(execFile);
 const python = "/app/venv/bin/python";
@@ -16,6 +17,7 @@ export default async function resources(req: NextApiRequest, res: NextApiRespons
     if (!admin && req.method !== "GET") return res.status(405).end();
     if (admin && !authorized(req))
         return res.status(403).json({ error: "Clé d’administration incorrecte." });
+    if (!managerEnabled()) return res.json({ items: [], enabled: false });
     const { action, id } = req.body ?? {};
     if (!admin || action === "list") {
         try {
@@ -25,7 +27,7 @@ export default async function resources(req: NextApiRequest, res: NextApiRespons
             const items = inventory.items
                 .filter((item: { installed: boolean }) => item.installed === true)
                 .map(({ id, size }: { id: string, size: number }) => ({ id, size, installed: true }));
-            return res.json({ items, enabled: token.length >= 24 });
+            return res.json({ items, enabled: managerEnabled() && token.length >= 24 });
         } catch {
             return res.status(503).json({ error: "Inventaire indisponible sur ce serveur." });
         }
@@ -37,6 +39,6 @@ export default async function resources(req: NextApiRequest, res: NextApiRespons
     error = "";
     void run(python, [script, action, id], { timeout: 7200000, maxBuffer: 8 * 1024 * 1024 })
         .catch(() => { error = "Échec de l’opération sur " + id + ". Vérifiez le réseau, le disque et les langues requises."; })
-        .finally(() => { busy = ""; });
+        .finally(() => { invalidateAvailableLanguages(); busy = ""; });
     return res.status(202).json({ busy });
 }

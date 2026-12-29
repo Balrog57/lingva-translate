@@ -1,13 +1,15 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { engines } from "@utils/engineSettings";
+import { availableEngines, engineEnabled } from "@utils/translationEngines";
+import { getAvailableLanguages } from "lingva-scraper";
 
-export default function list(req: NextApiRequest, res: NextApiResponse) {
+export default async function list(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader("Cache-Control", "no-store");
     if (req.method !== "GET") return res.status(405).end();
-    const available: Record<string, string> = {};
-    if (process.env.LINGVA_ENABLE_GOOGLE_SCRAPER === "1") available["google-scraper"] = "externe";
-    for (const [id, config] of Object.entries(engines())) {
-        if (config.url && config.model) available[id] = config.model;
+    const engine = req.query?.languages;
+    if (engine !== undefined) {
+        if (!engineEnabled(engine)) return res.status(400).end();
+        try { return res.json(await getAvailableLanguages(engine)); }
+        catch { return res.status(503).json({ error: "Translation provider language list is unavailable" }); }
     }
-    res.json(available);
+    res.json(availableEngines());
 }

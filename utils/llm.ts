@@ -2,9 +2,14 @@ import { splitPassages, passageLimit } from "./limits";
 import type { NextApiResponse } from "next";
 
 import { engines } from "./engineSettings";
+import { offline } from "./translationEngines";
+import { LangCode } from "lingva-scraper";
+import { enrichTranslation } from "lingva-scraper/dist/server";
+import { translationWithAudio } from "./translationResponse";
 
 export async function generate(engine: string, text: string, source: string, target: string,
     context: string, signal: AbortSignal) {
+    if (offline()) throw Error();
     const all = engines();
     if (!Object.prototype.hasOwnProperty.call(all, engine)) throw Error();
     const { url, model, key } = all[engine as keyof typeof all];
@@ -35,8 +40,8 @@ export async function generate(engine: string, text: string, source: string, tar
     return value.trim();
 }
 
-export async function llmResponse(res: NextApiResponse, engine: string, text: string, source: string,
-    target: string, context = "") {
+export async function llmResponse(res: NextApiResponse, engine: string, text: string, source: LangCode<"source">,
+    target: LangCode<"target">, context = "", useContext = true, withDetails = false) {
     if (typeof context !== "string" || context.length > 800 || typeof engine !== "string")
         return res.status(400).json({ error: "Contexte ou moteur invalide." });
     const job = new AbortController();
@@ -48,8 +53,12 @@ export async function llmResponse(res: NextApiResponse, engine: string, text: st
         let translation = "";
         for (const part of parts) {
             if (!/\p{L}/u.test(part)) { translation += part; continue; }
-            const result = await generate(engine, part.trim(), source, target, (context + translation).slice(-800), job.signal);
+            const result = await generate(engine, part.trim(), source, target, useContext ? (context + translation).slice(-800) : "", job.signal);
             translation += part.replace(part.trim(), () => result);
+        }
+        if (withDetails) {
+            const result = await enrichTranslation(source, target, text, { translation, info: null });
+            return res.json(await translationWithAudio(source, target, text, result));
         }
         return res.json({ translation, info: null, audio: {} });
     } catch {

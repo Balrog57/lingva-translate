@@ -11,8 +11,9 @@ import sys
 root = Path.home() / ".local/share/argos-translate"
 directory = Path(os.environ["LINGVA_DICTIONARY_DIR"])
 dictionary = runpy.run_path("node_modules/lingva-scraper/scripts/dictionary.py")
-core = set(os.environ.get("LT_LOAD_ONLY", "").split(",")) | {"en", "fr"}
-required = set(os.environ.get("LINGVA_DICTIONARY_LANGUAGES", "en,fr").split(","))
+selection = runpy.run_path("scripts/prepare-libretranslate.py")["selection"]
+core, limited = selection()
+required = {code.strip() for code in os.environ.get("LINGVA_DICTIONARY_LANGUAGES", "en,fr").split(",")}
 online = os.getenv("LINGVA_OFFLINE") != "1" or os.getenv("LINGVA_MANUAL_DOWNLOADS") == "1"
 
 
@@ -22,7 +23,7 @@ def inventory():
         for code in dictionary["EDITIONS"]:
             files["dict:" + code] = (directory / (code + ".sqlite3"), code in required)
     index = root / "index.json"
-    if index.exists() and Path("/tmp/lingva-engine.pid").exists():
+    if limited and index.exists() and Path("/tmp/lingva-engine.pid").exists():
         for entry in json.loads(index.read_text()):
             a, b = entry.get("from_code"), entry.get("to_code")
             if a and b and "en" in (a, b):

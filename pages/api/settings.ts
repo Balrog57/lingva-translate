@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { authorized, ids, configFor, publicSettings, save } from "@utils/engineSettings";
+import { offline } from "@utils/translationEngines";
 
 export default async function settings(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader("Cache-Control", "no-store");
@@ -14,6 +15,7 @@ export default async function settings(req: NextApiRequest, res: NextApiResponse
         else {
             const config = configFor(id, req.body);
             if (action === "models") {
+                if (offline()) return res.status(503).json({ error: "External engines are disabled in offline mode." });
                 const native = id === "ollama";
                 const controller = new AbortController();
                 const timeout = setTimeout(() => controller.abort(), 10000);

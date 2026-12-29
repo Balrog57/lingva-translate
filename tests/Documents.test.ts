@@ -54,6 +54,16 @@ it("reads Word text runs without treating formatting as content", () => {
     expect(plan.render(["Bonjour"]).preview).toBe("Bonjour");
 });
 
+it("recombines Word text split across identically formatted runs before translation", async () => {
+    const xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Bon</w:t></w:r><w:r><w:t>jour</w:t></w:r></w:p></w:document>';
+    const plan = wordPlan(zipSync({ "[Content_Types].xml": strToU8("<Types/>"), "word/document.xml": strToU8(xml) }));
+    expect(plan.segments).toEqual(["Bonjour"]);
+    const send = jest.fn(async () => "Hello");
+    expect((await translatePlan(plan, send, jest.fn())).preview).toBe("Hello");
+    expect(send).toHaveBeenCalledWith("Bonjour");
+    expect(send).toHaveBeenCalledTimes(1);
+});
+
 it("rejects archives without Word content", () => {
     expect(() => wordPlan(zipSync({ "data": strToU8("wrong") }))).toThrow();
 });

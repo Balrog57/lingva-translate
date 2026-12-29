@@ -1,9 +1,11 @@
 import { DOCUMENT_MIB, splitPassages, DOCUMENT_PASSAGE_LIMIT } from "@utils/limits";
 import { unzipSync, zipSync } from "fflate";
+import { align, Slot } from "./inlineText";
 
 export type DocumentPlan = {
     original: string;
     segments: string[];
+    blocks?: Slot[][];
     render: (values: string[]) => { preview: string; data: Blob };
 };
 
@@ -91,23 +93,63 @@ export function wordPlan(data: Uint8Array): DocumentPlan {
     }});
     if (!files["word/document.xml"] || !files["[Content_Types].xml"]) throw invalid();
     const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-    const nodes: Element[] = [];
+    const groups: { nodes: Element[], text: string }[] = [];
+    const blocks: Slot[][] = [];
+    const serializer = new XMLSerializer();
+    // Word splits text across runs even when the formatting is identical.
+    // Keep semantic boundaries, combine adjacent identical runs, and translate
+    // styled spans in the context of their paragraph using the EPUB aligner.
+    function readParagraph(paragraph: Document | Element) {
+        let group: { nodes: Element[], text: string, style: string, wrapper: Node | null } | undefined;
+        let block: Slot[] = [];
+        function flushGroup() {
+            if (group && letters.test(group.text)) {
+                block.push({ index: groups.length, text: group.text, marked: !!group.style });
+                groups.push(group);
+            } else if (group && block.length) flushBlock();
+            group = undefined;
+        }
+        function flushBlock() {
+            if (block.length) blocks.push(block);
+            block = [];
+        }
+        const boundaries = new Set(["tab", "br", "cr", "drawing", "object", "fldChar", "instrText",
+            "bookmarkStart", "bookmarkEnd", "footnoteReference", "endnoteReference"]);
+        for (const node of Array.from(paragraph.getElementsByTagNameNS(ns, "*"))) {
+            if (boundaries.has(node.localName)) { flushGroup(); flushBlock(); continue; }
+            if (node.localName !== "t") continue;
+            const run = node.parentElement;
+            if (!run || run.localName !== "r") continue;
+            const rPr = Array.from(run.children).find(child => child.localName === "rPr" && child.namespaceURI === ns);
+            const style = rPr ? serializer.serializeToString(rPr) : "";
+            const wrapper = run.parentNode;
+            if (group && (group.style !== style || group.wrapper !== wrapper)) flushGroup();
+            if (!group) group = { nodes: [], text: "", style, wrapper };
+            group.nodes.push(node);
+            group.text += node.textContent || "";
+        }
+        flushGroup();
+        flushBlock();
+    }
     const docs = Object.keys(files).filter(name => /^word\/(document|header\d+|footer\d+|footnotes|endnotes)\.xml$/.test(name))
         .map(name => {
             const xml = new TextDecoder("utf-8", { fatal: true }).decode(files[name]);
             if (/<!DOCTYPE/i.test(xml)) throw invalid();
             const doc = new DOMParser().parseFromString(xml, "application/xml");
             if (doc.querySelector("parsererror")) throw invalid();
-            for (const node of Array.from(doc.getElementsByTagNameNS(ns, "t")))
-                if (letters.test(node.textContent || "")) nodes.push(node);
+            const paragraphs = Array.from(doc.getElementsByTagNameNS(ns, "p"));
+            if (paragraphs.length) paragraphs.forEach(readParagraph);
+            else readParagraph(doc);
             return { name, doc };
         });
-    if (!nodes.length) throw invalid();
-    const originals = nodes.map(node => node.textContent!);
+    if (!groups.length) throw invalid();
+    const originals = groups.map(group => group.text);
     const segments = originals.map(v => v.trim());
-    return { original: originals.join("\n"), segments, render(values) {
-        nodes.forEach((node, i) => {
-            node.textContent = originals[i].replace(segments[i], () => values[i]);
+    return { original: originals.join("\n"), segments, blocks, render(values) {
+        groups.forEach((group, i) => {
+            const text = originals[i].replace(segments[i], () => values[i]);
+            group.nodes.forEach((node, index) => { node.textContent = index === 0 ? text : ""; });
+            if (/^\s|\s$/.test(text)) group.nodes[0].setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
         });
         docs.forEach(({ name, doc }) => {
             files[name] = new TextEncoder().encode(new XMLSerializer().serializeToString(doc));
@@ -126,7 +168,7 @@ export async function translatePlan(plan: DocumentPlan, send: (text: string) => 
     const result: string[] = [];
     const total = plan.segments.length;
     progress(0, total);
-    for (const segment of plan.segments) {
+    async function translateSegment(segment: string) {
         if (!cache.has(segment)) {
             const pieces = splitPassages(segment, limit);
             const translated: string[] = [];
@@ -139,7 +181,19 @@ export async function translatePlan(plan: DocumentPlan, send: (text: string) => 
             }
             cache.set(segment, translated.join(""));
         }
-        result.push(cache.get(segment)!);
+        return cache.get(segment)!;
+    }
+    if (plan.blocks) {
+        let done = 0;
+        for (const block of plan.blocks) {
+            const parts = block.length === 1 ? [await translateSegment(block[0].text.trim())] :
+                (await align(block, translateSegment)).parts;
+            block.forEach((slot, index) => { result[slot.index] = parts[index]; });
+            done += block.length;
+            progress(done, total);
+        }
+    } else for (const segment of plan.segments) {
+        result.push(await translateSegment(segment));
         progress(result.length, total);
     }
     return plan.render(result);
