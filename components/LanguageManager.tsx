@@ -1,3 +1,4 @@
+import { TransferPanel } from "./ResourceStats";
 import WhisperSettings from "./WhisperSettings";
 import { nllbVersions } from "@utils/nllbVersions";
 import ServerSettings from "./ServerSettings";
@@ -58,8 +59,8 @@ function Settings({ onClose }: { onClose: () => void }) {
     useEffect(() => {
 
         let cancelled = false;
-        let timer: ReturnType<typeof setTimeout>;
         let previouslyBusy = false;
+        let timer: ReturnType<typeof setTimeout>;
         async function load() {
             try {
                 const response = await fetch("/api/resources", adminKey ? {
@@ -70,10 +71,9 @@ function Settings({ onClose }: { onClose: () => void }) {
                 if (!response.ok) throw Error(state.error);
                 if (cancelled) return;
                 setData(state);
+                if (state.busy) timer = setTimeout(load, 2000);
                 if (previouslyBusy && !state.busy) window.dispatchEvent(new CustomEvent("lingva-engines"));
                 previouslyBusy = !!state.busy;
-                if (state.busy) timer = setTimeout(load, 2000);
-                else if (adminKey) window.dispatchEvent(new Event("lingva-engines"));
             } catch (e) {
                 if (!cancelled) setError(e instanceof Error ? e.message : t("Inventaire indisponible."));
             }
@@ -148,11 +148,10 @@ function Settings({ onClose }: { onClose: () => void }) {
                             kind === "model" ?
                             t("LibreTranslate utilise un modèle Argos par sens de traduction. Installez les deux sens pour traduire dans les deux directions. Après modification, actualisez la page après une minute.") :
                             t("Les dictionnaires ajoutent des définitions et des exemples aux mots. Ils ne sont pas nécessaires pour traduire.")}</Text>}
-                        {profiles && kind !== "nllb" && <Text fontSize="sm">{t("Les ressources requises au démarrage sont protégées.")}</Text>}
                         {kind !== "nllb" && <Input aria-label={t("Filtrer les langues")} placeholder={t("Rechercher une langue")} value={filter}
                             onChange={event => setFilter(event.target.value)} />}
-                        {profiles && data && data.downloads === false && <Text>{t("Téléchargements désactivés sur le serveur.")}</Text>}
-                        {(!data && !error || data?.busy) && <Progress isIndeterminate />}
+                        {!data && !error && <Progress isIndeterminate />}
+                        {profiles && <TransferPanel password={password} endpoint="resources" active={!!data?.busy} />}
                         {data?.busy && <Text role="status">{t("Opération en cours ·")} {label(data.busy)}</Text>}
                         {data?.error && <Text role="alert">{translateError(data.error)}</Text>}
                         {items?.map(item => <HStack key={item.id} justify="space-between">
@@ -162,7 +161,7 @@ function Settings({ onClose }: { onClose: () => void }) {
                             </> : "?"}</Text>
                             {!profiles ? null : item.protected && item.installed ? <Text fontSize="sm">{t("Requis")}</Text> :
                                 <Button size="sm" variant="outline" colorScheme={item.installed ? "red" : "lingva"}
-                                    isDisabled={!profiles || sending || !!data?.busy || !item.installed && !item.cached && !data?.downloads}
+                                    isDisabled={!profiles || sending || !!data?.busy || (!item.installed && !item.cached && !data?.downloads)}
                                     onClick={() => change(item)}>{item.installed ? t("Supprimer") : item.cached ? t("Installer depuis le serveur") : t("Télécharger")}</Button>}
                         </HStack>)}
                         {items?.length === 0 && <Text>{t("Aucun résultat.")}</Text>}
