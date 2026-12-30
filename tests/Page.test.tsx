@@ -237,10 +237,10 @@ it("offers Google only in the engine selector and waits for explicit translation
         expect(screen.queryByRole("checkbox", { name: /Google/i })).toBeNull();
         await user.selectOptions(engine, "google-scraper");
         expect(engine).toHaveValue("google-scraper");
-        expect(screen.getByText(/Le scraper historique/)).toBeVisible();
+        expect(screen.getByText(/Google reçoit/)).toBeVisible();
         expect(screen.queryByRole("checkbox", { name: /Google/i })).toBeNull();
         await user.selectOptions(engine, "ollama");
-        expect(screen.queryByText(/Le scraper historique/)).toBeNull();
+        expect(screen.queryByText(/Google reçoit/)).toBeNull();
         expect(engine).toHaveValue("ollama");
         await user.selectOptions(engine, "libretranslate");
         expect(engine).toHaveValue("libretranslate");
@@ -378,7 +378,7 @@ it("filters all modes and automatically selects the only enabled engine without 
     } finally { global.fetch = previous; }
 });
 
-it("starts Google auto translation enabled but sends nothing when consent is declined", async () => {
+it("automatically translates with Google without prompting", async () => {
     const previous = global.fetch;
     const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
     const api = jest.fn(async () => ({
@@ -392,8 +392,8 @@ it("starts Google auto translation enabled but sends nothing when consent is dec
         const auto = await screen.findByRole("button", { name: /traduction automatique/i });
         expect(auto).toHaveAttribute("aria-pressed", "true");
         await user.type(screen.getByRole("textbox", { name: /texte à traduire/i }), "hello");
-        await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1), { timeout: 2500 });
-        expect(auto).toHaveAttribute("aria-pressed", "false");
-        expect(api).not.toHaveBeenCalledWith("/api/text", expect.anything());
+        await waitFor(() => expect(api).toHaveBeenCalledWith("/api/text", expect.anything()), { timeout: 2500 });
+        expect(auto).toHaveAttribute("aria-pressed", "true");
+        expect(confirm).not.toHaveBeenCalled();
     } finally { confirm.mockRestore(); global.fetch = previous; }
 });

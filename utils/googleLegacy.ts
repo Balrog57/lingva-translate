@@ -62,11 +62,9 @@ export async function googleTranslation(source: LangCode<"source">, target: Lang
 }
 
 export async function googleResponse(res: NextApiResponse, source: LangCode<"source">,
-    target: LangCode<"target">, text: string, confirmed: unknown) {
+    target: LangCode<"target">, text: string) {
     if (!switches()["google-scraper"])
         return res.status(503).json({ error: "Google historique est désactivé sur ce serveur." });
-    if (confirmed !== true)
-        return res.status(403).json({ error: "Confirmez l’envoi du texte à Google." });
 
     try {
         const result = await googleTranslation(source, target, text, () => !!res.destroyed);

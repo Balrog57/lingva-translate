@@ -91,8 +91,7 @@ Use yarn test --runInBand for unit tests.
 - POST /api/transcribe accepts raw application/octet-stream WAV, MP3, FLAC,
   M4A or OGG with one audio track, up to 5 minutes. All uploads are limited
   to 20 MiB. Whisper detects the language. Select the destination language.
-  Translation and destination speech generation start automatically except
-  when Google requires confirmation. Export TXT, MP3 or WAV. Each process runs
+  Translation and destination speech generation start automatically by default. Export TXT, MP3 or WAV. Each process runs
   one local recognition model and admits two waiting recordings. The worker
   exits after 90 seconds of inactivity by default.
 - Translation quality depends on the models, language pair, sound quality and
@@ -166,7 +165,7 @@ books separately to distinguish pre-existing errors from export regressions.
 Une installation neuve démarre sans modèle Argos ni dictionnaire. Le serveur
 utilise le RPC MkEWBc de Google Traduction, sans clé Google Cloud. Une requête
 POST fournit la traduction et les informations linguistiques disponibles.
-L’interface demande confirmation avant l’envoi à Google. Les URL publiques de
+Google reçoit le texte en ligne sans confirmation. Les URL publiques de
 traduction, REST et GraphQL utilisent directement le moteur par défaut. Ne pas
 y placer de texte confidentiel. Le mode sans téléchargement contrôle uniquement
 l’installation des ressources.
@@ -179,9 +178,9 @@ Pour le choisir par défaut, définir LINGVA_TRANSLATION_PROVIDER=google-scraper
 Pour désactiver Google, utiliser le sélecteur des moteurs dans les paramètres ou,
 sur une nouvelle installation, LINGVA_ENABLE_GOOGLE_SCRAPER=0.
 
-Pour un fichier ou un livre, la confirmation couvre les passages du traitement.
+Pour un fichier ou un livre, seuls les passages à traduire sont envoyés.
 Pour la voix, Whisper reste local et seule la transcription peut être envoyée.
-Les modes automatiques sont désactivés pour ce moteur. Google peut refuser les
+L’éclair active ou désactive la traduction automatique par module. Google peut refuser les
 requêtes anonymes, notamment avec les codes 403 ou 429. Aucun moteur de secours
 n’est appelé. Une clé Google Cloud n’est pas utilisée pour ce mode.
 
@@ -285,7 +284,7 @@ nécessiter davantage de mémoire.
 
 LINGVA_NLLB=0 désactive le moteur. Sans poids, le menu le masque.
 LINGVA_ENABLE_GOOGLE_SCRAPER=1 affiche Google Traduction. Cette option envoie
-les passages à Google après confirmation.
+les passages à Google.
 Aucun basculement automatique de NLLB vers Google.
 
 ## Administration des moteurs et des ressources
