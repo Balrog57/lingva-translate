@@ -43,6 +43,18 @@ def check_audio(page):
             assert abs(a["y"] - b["y"]) < 1 and a["x"] + a["width"] <= b["x"]
         else:
             assert abs(a["x"] - b["x"]) < 1 and a["y"] + a["height"] <= b["y"]
+        inputs = page.locator("textarea:visible")
+        assert inputs.count() == 2
+        left, right = [inputs.nth(i).bounding_box() for i in range(2)]
+        assert abs(left["width"] - right["width"]) < 1
+        if width >= 768:
+            assert abs(left["y"] - right["y"]) < 1
+            buttons = page.locator('button[aria-label="Traduire"]:visible, button[aria-pressed][aria-label*="traduction automatique"]:visible')
+            assert buttons.count() == 2
+            for i in range(2):
+                button = buttons.nth(i).bounding_box()
+                gap = button["x"] - left["x"] - left["width"]
+                assert gap > 0 and abs(gap - (right["x"] - button["x"] - button["width"])) < 1
         print(width, "audio", a["width"], b["width"])
 
 
@@ -54,7 +66,7 @@ if __name__ == "__main__":
         page.goto(sys.argv[1])
         engine = page.locator("select").filter(has=page.locator("option[value=libretranslate]")).first
         engine.select_option("google-scraper")
-        check_text(page, 1)
+        check_text(page, 2)
         engine.select_option("libretranslate")
         check_text(page, 2)
         check_audio(page)
