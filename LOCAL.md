@@ -180,7 +180,9 @@ sur une nouvelle installation, LINGVA_ENABLE_GOOGLE_SCRAPER=0.
 
 Pour un fichier ou un livre, seuls les passages à traduire sont envoyés.
 Pour la voix, Whisper reste local et seule la transcription peut être envoyée.
-L’éclair active ou désactive la traduction automatique par module. Google peut refuser les
+L’éclair commande la traduction automatique du texte et des transcriptions.
+Sélectionner un fichier audio puis cliquer sur Transcrire pour lancer Whisper.
+Pour les documents et les livres, cliquer sur Traduire. Google peut refuser les
 requêtes anonymes, notamment avec les codes 403 ou 429. Aucun moteur de secours
 n’est appelé. Une clé Google Cloud n’est pas utilisée pour ce mode.
 
