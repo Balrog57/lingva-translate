@@ -15,7 +15,7 @@ export const config = { api: { bodyParser: { sizeLimit: "1mb" } } };
 export default async function translate(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader("Cache-Control", "no-store");
     if (req.method !== "POST") return res.status(405).end();
-    const { source, target, text, engine = translationProvider(), context, googleConfirmed, useContext } = req.body ?? {};
+    const { source, target, text, engine = translationProvider(), context, useContext } = req.body ?? {};
     if (!isNllb(engine) && !engineEnabled(engine)) return res.status(503).json({ error: "Translation provider is unavailable. Check the server configuration." });
     if (typeof text !== "string" || !text.trim() || text.length > textLimit(engine) ||
         typeof source !== "string" || typeof target !== "string" ||
@@ -28,7 +28,7 @@ export default async function translate(req: NextApiRequest, res: NextApiRespons
     if (flags[engine] === false) return res.status(403).json({ error: "Moteur désactivé." });
     if (isNllb(engine)) return nllbResponse(res, source, target, text, engine);
     if (engine === "google-scraper")
-        return googleResponse(res, source, target, text, googleConfirmed);
+        return googleResponse(res, source, target, text);
     if (engine !== "libretranslate" && engine !== "google-cloud")
         return llmResponse(res, engine, text, source, target, context, useContext !== false, false, req.body.feature === "books");
 

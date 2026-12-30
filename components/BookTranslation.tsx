@@ -1,3 +1,4 @@
+import AutoTranslateButton, { useAutomaticTranslation } from "./AutoTranslateButton";
 import { passageLimit } from "@utils/limits";
 import Help from "./Help";
 import { DOCUMENT_MIB, MEDIA_BYTES } from "@utils/limits";
@@ -7,17 +8,17 @@ import { useUI } from "../locales";
 import CharacterCount from "./CharacterCount";
 import { isValidCode, LanguageType } from "lingva-scraper";
 import { epubPlan, bookTokenSizes } from "@utils/epub";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { download, post, useFileJob } from "@hooks/useFileJob";
 import { Button, Checkbox,  Select, Progress, Stack, Text, VStack } from "@chakra-ui/react";
 
-type Props = { sources?: Record<string, string>, revision?: number, engine: string, source: string, target: string };
+type Props = { visible: boolean, automatic: boolean, sources?: Record<string, string>, revision?: number, engine: string, source: string, target: string };
 type Result = {
     pair: string, characters: number, data: Blob,
     review?: { path: string }[]
 };
 
-export default function BookTranslation({ sources, revision = 0, engine, source, target }: Props) {
+export default function BookTranslation({ visible, automatic, sources, revision = 0, engine, source, target }: Props) {
     const { t, locale, language, error: translateError } = useUI();
     const [size, setChunkSize] = useState(450);
     const [useContext, setUseContext] = useState(true);
@@ -36,7 +37,21 @@ export default function BookTranslation({ sources, revision = 0, engine, source,
     const { active, error, busy, paused, togglePause, checkpoint, progress, eta, setProgress, run } = useFileJob(pair);
     const translation = result?.pair === pair ? result : undefined;
 
+    const { enabled, toggle } = useAutomaticTranslation("auto-books", automatic);
+    const attempted = useRef("");
+    function startTranslation() {
+        attempted.current = pair;
+        return run("Traduction", translate);
+    }
+    useEffect(() => {
+        if (!visible || !enabled || !engine || busy || !book || !file || translation ||
+            attempted.current === pair) return;
+        const timer = setTimeout(startTranslation, 500);
+        return () => clearTimeout(timer);
+    }, [visible, enabled, engine, busy, book, file, translation, pair]);
+
     async function select(input: File | undefined, signal: AbortSignal) {
+        attempted.current = "";
         setBook(undefined);
         setFile(undefined);
         setResult(undefined);
@@ -60,8 +75,6 @@ export default function BookTranslation({ sources, revision = 0, engine, source,
 
     async function translate(signal: AbortSignal) {
         if (!book) return;
-        const googleConfirmed = engine === "google-scraper";
-        if (googleConfirmed && !window.confirm(t("Envoyer les passages de ce livre à Google pour cette traduction ? Les images et le fichier EPUB restent locaux."))) return;
         setResult(undefined);
         const from = source === "auto" && isValidCode(book.source, LanguageType.SOURCE)
             && sources?.[book.source] ? book.source : source;
@@ -69,7 +82,7 @@ export default function BookTranslation({ sources, revision = 0, engine, source,
         setResume(pair);
         const output = await book.translate(from, target, async (part, context) => {
             await checkpoint(signal);
-            const send = async () => (await post("/api/local", JSON.stringify({ feature: "books", text: part, engine, googleConfirmed, context, source: from, target }), "application/json", signal, 3)).translation;
+            const send = async () => (await post("/api/local", JSON.stringify({ feature: "books", text: part, engine, context, source: from, target }), "application/json", signal, 3)).translation;
             return send();
         }, (done, total, path) => {
             setChapter(done + " / " + total + " · " + (path || t("Vérification de l’archive")));
@@ -126,7 +139,9 @@ export default function BookTranslation({ sources, revision = 0, engine, source,
         </Stack>}
         <Stack direction={["column", null, "row"]}>
             <Button colorScheme="lingva" isDisabled={!engine || !!busy || !book}
-                onClick={() => run("Traduction", translate)}>{!busy && resume === pair ? t("Reprendre") : t("Traduire")}</Button>
+                onClick={startTranslation}>{!busy && resume === pair ? t("Reprendre") : t("Traduire")}</Button>
+            {automatic && <AutoTranslateButton enabled={enabled} isDisabled={!!busy}
+                toggle={value => { attempted.current = ""; toggle(value); }} />}
             {busy === "Traduction" && <Button onClick={togglePause}>{t(paused ? "Reprendre" : "Pause")}</Button>}
             {busy && <Button onClick={() => active.current?.abort()}>{t("Annuler")}</Button>}
             {translation && file && <Button onClick={() => download(file.name, translation.data)}>{t("Exporter la traduction")}</Button>}

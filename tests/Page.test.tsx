@@ -237,10 +237,10 @@ it("offers Google only in the engine selector and waits for explicit translation
         expect(screen.queryByRole("checkbox", { name: /Google/i })).toBeNull();
         await user.selectOptions(engine, "google-scraper");
         expect(engine).toHaveValue("google-scraper");
-        expect(screen.getByText(/Le scraper historique/)).toBeVisible();
+        expect(screen.getByText(/Google reçoit/)).toBeVisible();
         expect(screen.queryByRole("checkbox", { name: /Google/i })).toBeNull();
         await user.selectOptions(engine, "ollama");
-        expect(screen.queryByText(/Le scraper historique/)).toBeNull();
+        expect(screen.queryByText(/Google reçoit/)).toBeNull();
         expect(engine).toHaveValue("ollama");
         await user.selectOptions(engine, "libretranslate");
         expect(engine).toHaveValue("libretranslate");
@@ -363,7 +363,7 @@ it("filters all modes and automatically selects the only enabled engine without 
         expect(screen.queryByText("Transcrire l’audio")).toBeNull();
         expect(screen.queryByText("Historique temporaire")).toBeNull();
         expect(screen.queryByLabelText(/écouter la prononciation/i)).toBeNull();
-        await waitFor(() => expect(screen.getByLabelText(/traduction automatique/i)).toHaveAttribute("aria-pressed", "true"));
+        await waitFor(() => expect(screen.getByRole("button", { name: /traduction automatique/i })).toHaveAttribute("aria-pressed", "true"));
         for (const name of ["Traduire des fichiers", "Traduire un livre"]) {
             await user.click(screen.getByRole("button", { name }));
             expect(select).toHaveValue("google-scraper");
@@ -378,11 +378,11 @@ it("filters all modes and automatically selects the only enabled engine without 
     } finally { global.fetch = previous; }
 });
 
-it("starts Google auto translation enabled but sends nothing when consent is declined", async () => {
+it("automatically translates with Google without prompting", async () => {
     const previous = global.fetch;
     const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
-    const api = jest.fn(async () => ({
-        ok: true, headers: { get: () => "" }, json: async () => ({ "google-scraper": "externe" })
+    const api = jest.fn(async (url: string) => ({
+        ok: true, headers: { get: () => "" }, json: async () => url === "/api/text" ? { audio: {}, info: null, translation: "Bonjour" } : { "google-scraper": "externe" }
     }));
     global.fetch = api as unknown as typeof fetch;
     try {
@@ -392,8 +392,8 @@ it("starts Google auto translation enabled but sends nothing when consent is dec
         const auto = await screen.findByRole("button", { name: /traduction automatique/i });
         expect(auto).toHaveAttribute("aria-pressed", "true");
         await user.type(screen.getByRole("textbox", { name: /texte à traduire/i }), "hello");
-        await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1), { timeout: 2500 });
-        await waitFor(() => expect(auto).toHaveAttribute("aria-pressed", "false"));
-        expect(api).not.toHaveBeenCalledWith("/api/text", expect.anything());
+        await waitFor(() => expect(api).toHaveBeenCalledWith("/api/text", expect.anything()), { timeout: 2500 });
+        expect(auto).toHaveAttribute("aria-pressed", "true");
+        expect(confirm).not.toHaveBeenCalled();
     } finally { confirm.mockRestore(); global.fetch = previous; }
 });
