@@ -10,7 +10,7 @@ from urllib.request import urlopen
 
 ROOT = Path("/home/libretranslate/.local/share/lingva-whisper")
 CATALOG = json.loads(Path(__file__).with_name("whisper-models.json").read_text())
-online = os.getenv("LINGVA_OFFLINE") != "1" or os.getenv("LINGVA_MANUAL_DOWNLOADS") == "1"
+online = os.getenv("LINGVA_MANUAL_DOWNLOADS", "1" if os.getenv("LINGVA_OFFLINE") != "1" else "0") == "1"
 
 
 def install(name):

@@ -319,8 +319,6 @@
   "Les réglages s’appliquent à tous les utilisateurs.": "Die Einstellungen gelten für alle Benutzer.",
   "Réglages nécessitant un redémarrage": "Einstellungen mit Neustart",
   "Traduction automatique": "Automatische Übersetzung",
-  "Démarrage sans téléchargement": "Start ohne Downloads",
-  "Autoriser les téléchargements manuels hors ligne": "Manuelle Downloads im Offline-Modus erlauben",
   "Google Traduction (service externe)": "Google Übersetzer (externer Dienst)",
   "Accélération matérielle": "Hardwarebeschleunigung",
   "Limite par fichier, audio et EPUB (Mio)": "Größenlimit pro Dokument, Audiodatei oder EPUB (MiB)",
@@ -370,8 +368,6 @@
   "help.model": "Modell vom Server auswählen oder die genaue Kennung eingeben.",
   "help.save": "Diese Einstellungen für alle Benutzer übernehmen.",
   "help.refresh": "Angezeigte Informationen aktualisieren.",
-  "help.offline": "Beim Start installierte Modelle und Wörterbücher verwenden.",
-  "help.manual": "Vom Administrator angeforderte Downloads auch bei Offline-Start erlauben.",
   "help.gpu": "Lokale Engines nutzen eine kompatible GPU über OpenVINO, CUDA oder ROCm. Ohne passende GPU oder bei deaktivierter Option wird die CPU verwendet.",
   "help.limit": "Maximale Größe pro Datei von 1 bis 200 MiB.",
   "help.argos": "CPU-Threads für die Übersetzung mit Argos.",
@@ -389,5 +385,14 @@
   "Vision indisponible. Vérifiez le modèle et son encodeur d’images.": "Bildverarbeitung nicht verfügbar. Prüfen Sie Modell und Bildencoder.",
   "Aucun texte détecté dans l’image.": "Kein Text im Bild erkannt.",
   "Sélectionnez Index Translate Omni pour traduire cette image.": "Wählen Sie Index Translate Omni, um dieses Bild zu übersetzen.",
-  "Images PNG, JPEG ou WebP · traduction en TXT avec Index Translate Omni": "PNG-, JPEG- oder WebP-Bilder · Übersetzung als TXT mit Index Translate Omni"
+  "Images PNG, JPEG ou WebP · traduction en TXT avec Index Translate Omni": "PNG-, JPEG- oder WebP-Bilder · Übersetzung als TXT mit Index Translate Omni",
+  "Gestion des téléchargements": "Downloads",
+  "Performances du serveur": "Serverleistung",
+  "Télécharger automatiquement les ressources au démarrage": "Ressourcen beim Start automatisch herunterladen",
+  "Autoriser les téléchargements manuels depuis les paramètres": "Manuelle Downloads in den Einstellungen erlauben",
+  "help.offline": "Installiert konfigurierte Argos-Modelle und Wörterbücher beim Start. Online-Dienste bleiben unabhängig.",
+  "help.manual": "Administratoren können Modelle, Wörterbücher und Stimmen über das Internet herunterladen.",
+  "help.readAloud": "Piper liest Texte vor. Diese Option startet oder stoppt den Dienst. Stimmen unter Piper auswählen.",
+  "help.autoText": "Übersetzt bei Tipp­pausen, wenn die Engine dies unterstützt.",
+  "help.ltLimit": "Zeichen pro LibreTranslate-Anfrage. −1 hebt das Limit auf. Dateigrenzen bleiben bestehen."
 }

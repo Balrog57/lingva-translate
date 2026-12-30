@@ -14,7 +14,7 @@ directory = Path(os.environ["LINGVA_DICTIONARY_DIR"])
 dictionary = runpy.run_path("node_modules/lingva-scraper/scripts/dictionary.py")
 core = set(os.environ.get("LT_LOAD_ONLY", "").split(","))
 required = set(os.environ.get("LINGVA_DICTIONARY_LANGUAGES", "").split(","))
-online = os.getenv("LINGVA_OFFLINE") != "1" or os.getenv("LINGVA_MANUAL_DOWNLOADS") == "1"
+online = os.getenv("LINGVA_MANUAL_DOWNLOADS", "1" if os.getenv("LINGVA_OFFLINE") != "1" else "0") == "1"
 
 
 def inventory():

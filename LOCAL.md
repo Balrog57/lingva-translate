@@ -275,8 +275,10 @@ Compose monte le dossier dédié `../nllb` en écriture. Le compte du service
 (UID 1032) devient propriétaire de ce dossier si nécessaire. Les quatre
 fichiers du 600M historique à la racine restent utilisables. Les nouvelles
 installations utilisent des sous-dossiers par version. Les empreintes SHA-256
-et les révisions sont fixées dans `scripts/nllb_packages.py`. En mode hors
-ligne, autoriser les téléchargements explicites avec LINGVA_MANUAL_DOWNLOADS=1.
+et les révisions sont fixées dans `scripts/nllb_packages.py`. Par défaut, le démarrage ne télécharge rien (LINGVA_OFFLINE=1).
+Les téléchargements depuis les paramètres sont autorisés (LINGVA_MANUAL_DOWNLOADS=1).
+Pour les bloquer, choisir 0. Ces réglages ne coupent pas les moteurs externes.
+Le réglage de synthèse vocale commande le service Piper. Whisper transcrit le son.
 Si des fichiers sont disponibles dans `../bench-nllb/6`, `13` ou `33`,
 « Installer depuis le serveur » utilise ces copies en lecture seule. La
 suppression via Lingva conserve ce cache indépendant.

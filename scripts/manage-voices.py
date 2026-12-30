@@ -10,7 +10,7 @@ from urllib.request import urlopen
 from voice_catalog import MODELS, ROOT, PAIRS, installed, selected, model_path
 
 ROOT.mkdir(exist_ok=True, parents=True)
-online = os.getenv("LINGVA_OFFLINE") != "1" or os.getenv("LINGVA_MANUAL_DOWNLOADS") == "1"
+online = os.getenv("LINGVA_MANUAL_DOWNLOADS", "1" if os.getenv("LINGVA_OFFLINE") != "1" else "0") == "1"
 
 
 def install(key):

@@ -319,8 +319,6 @@
   "Les réglages s’appliquent à tous les utilisateurs.": "Les réglages s’appliquent à tous les utilisateurs.",
   "Réglages nécessitant un redémarrage": "Réglages nécessitant un redémarrage",
   "Traduction automatique": "Traduction automatique",
-  "Démarrage sans téléchargement": "Démarrage sans téléchargement",
-  "Autoriser les téléchargements manuels hors ligne": "Autoriser les téléchargements manuels hors ligne",
   "Google Traduction (service externe)": "Google Traduction (service externe)",
   "Accélération matérielle": "Accélération matérielle",
   "Limite par fichier, audio et EPUB (Mio)": "Limite par fichier, audio et EPUB (Mio)",
@@ -370,8 +368,6 @@
   "help.model": "Choisissez un modèle proposé par le serveur ou saisissez son identifiant exact.",
   "help.save": "Applique les réglages de cette section à tous les utilisateurs.",
   "help.refresh": "Actualise les informations affichées.",
-  "help.offline": "Au démarrage, utilise les modèles et dictionnaires déjà installés.",
-  "help.manual": "Autorise les téléchargements demandés par un administrateur même si le démarrage hors ligne est activé.",
   "help.gpu": "Les moteurs locaux utilisent un GPU compatible via OpenVINO, CUDA ou ROCm. Sinon, ou si cette option est désactivée, ils utilisent le processeur.",
   "help.limit": "Taille maximale de chaque fichier importé, de 1 à 200 Mio.",
   "help.argos": "Nombre de threads CPU utilisés pour traduire avec Argos.",
@@ -389,5 +385,14 @@
   "Vision indisponible. Vérifiez le modèle et son encodeur d’images.": "Vision indisponible. Vérifiez le modèle et son encodeur d’images.",
   "Aucun texte détecté dans l’image.": "Aucun texte détecté dans l’image.",
   "Sélectionnez Index Translate Omni pour traduire cette image.": "Sélectionnez Index Translate Omni pour traduire cette image.",
-  "Images PNG, JPEG ou WebP · traduction en TXT avec Index Translate Omni": "Images PNG, JPEG ou WebP · traduction en TXT avec Index Translate Omni"
+  "Images PNG, JPEG ou WebP · traduction en TXT avec Index Translate Omni": "Images PNG, JPEG ou WebP · traduction en TXT avec Index Translate Omni",
+  "Gestion des téléchargements": "Gestion des téléchargements",
+  "Performances du serveur": "Performances du serveur",
+  "Télécharger automatiquement les ressources au démarrage": "Télécharger automatiquement les ressources au démarrage",
+  "Autoriser les téléchargements manuels depuis les paramètres": "Autoriser les téléchargements manuels depuis les paramètres",
+  "help.offline": "Au démarrage, installe les modèles Argos et les dictionnaires configurés sur le serveur. Les moteurs en ligne restent accessibles indépendamment de ce choix.",
+  "help.manual": "Permet aux administrateurs de télécharger des modèles, dictionnaires et voix à la demande. Une connexion Internet est nécessaire.",
+  "help.readAloud": "Piper lit le texte à voix haute. Le service démarre ou s’arrête avec cette option. Choisissez les voix dans l’onglet Piper.",
+  "help.autoText": "Lance la traduction après une pause dans la saisie si le moteur le permet.",
+  "help.ltLimit": "Limite le nombre de caractères envoyés à LibreTranslate par requête. Saisissez −1 pour supprimer la limite. La taille des fichiers reste limitée."
 }

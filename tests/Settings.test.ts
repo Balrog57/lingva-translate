@@ -81,6 +81,8 @@ it("validates server limits and only persists known fields", async () => {
     const { readFileSync } = await import("fs");
     const values = (await request({ action: "server" })).json.mock.calls[0][0];
     expect(values.LINGVA_DOCUMENT_MIB).toBe(20);
+    expect(values.LINGVA_OFFLINE).toBe(1);
+    expect(values.LINGVA_MANUAL_DOWNLOADS).toBe(1);
     expect(values).not.toHaveProperty("LINGVA_ADMIN_TOKEN");
     for (const bad of [0, 201, 2.5, "12", null])
         expect(() => saveServer({ ...values, LINGVA_DOCUMENT_MIB: bad })).toThrow();

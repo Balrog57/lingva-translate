@@ -48,6 +48,17 @@ if [[ -f "$model_dir/server.json" ]]; then
     done <<< "$settings"
 fi
 
+# Explicit provisioning lists opt into startup downloads unless overridden.
+if [[ -z "${LINGVA_OFFLINE:-}" && ( -n "${LT_LOAD_ONLY:-}" || -n "${LINGVA_DICTIONARY_LANGUAGES:-}" ) ]]; then
+    export LINGVA_OFFLINE=0
+fi
+# Keep explicit offline-only deployments closed. Fresh installs allow manual downloads.
+if [[ "${LINGVA_OFFLINE:-0}" == 1 ]]; then
+    export LINGVA_MANUAL_DOWNLOADS="${LINGVA_MANUAL_DOWNLOADS:-0}"
+else
+    export LINGVA_MANUAL_DOWNLOADS="${LINGVA_MANUAL_DOWNLOADS:-1}"
+fi
+export LINGVA_OFFLINE="${LINGVA_OFFLINE:-1}"
 # Preserve the original settings key across upgrades for all GPU backends.
 export LINGVA_OPENVINO="${LINGVA_OPENVINO:-1}"
 if [[ "$LINGVA_OPENVINO" == 0 ]]; then
@@ -173,7 +184,7 @@ if [[ ! -s .next/BUILD_ID || "$(cat .next/lingva-ready 2>/dev/null || true)" != 
     echo "$build_limits" > .next/lingva-ready
 fi
 if [[ "${LINGVA_PIPER:-0}" == 1 && -d /opt/piper ]]; then
-    PYTHONPATH="/opt/piper:/opt/piper-languages${LINGVA_PIPER_PATH:+:$LINGVA_PIPER_PATH}" /app/venv/bin/python scripts/speech.py &
+    PYTHONPATH="/opt/piper:/opt/piper-languages${LINGVA_PIPER_PATH:+:$LINGVA_PIPER_PATH}" /app/venv/bin/python scripts/speech_control.py &
     speech_pid=$!
 fi
 if [[ "${LINGVA_NLLB:-0}" == 1 ]]; then

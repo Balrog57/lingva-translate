@@ -319,8 +319,6 @@
   "Les réglages s’appliquent à tous les utilisateurs.": "設定はすべてのユーザーに適用されます。",
   "Réglages nécessitant un redémarrage": "再起動が必要な設定",
   "Traduction automatique": "自動翻訳",
-  "Démarrage sans téléchargement": "ダウンロードせずに起動",
-  "Autoriser les téléchargements manuels hors ligne": "オフラインモードで手動ダウンロードを許可",
   "Google Traduction (service externe)": "Google 翻訳（外部サービス）",
   "Accélération matérielle": "ハードウェア アクセラレーション",
   "Limite par fichier, audio et EPUB (Mio)": "文書・音声・EPUB 1 件あたりの上限（MiB）",
@@ -370,8 +368,6 @@
   "help.model": "サーバーのモデルを選ぶか、正確な ID を入力します。",
   "help.save": "この設定を全ユーザーに適用します。",
   "help.refresh": "表示内容を更新します。",
-  "help.offline": "起動時にインストール済みのモデルと辞書を使います。",
-  "help.manual": "オフライン起動時も管理者の手動ダウンロードを許可します。",
   "help.gpu": "ローカルエンジンは OpenVINO、CUDA、ROCm を通じて対応 GPU を使用します。対応 GPU がない場合やこの設定がオフの場合は CPU を使用します。",
   "help.limit": "各ファイルの上限を 1～200 MiB で設定します。",
   "help.argos": "Argos 翻訳で使う CPU スレッド数です。",
@@ -389,5 +385,14 @@
   "Vision indisponible. Vérifiez le modèle et son encodeur d’images.": "画像を処理できません。モデルと画像エンコーダーを確認してください。",
   "Aucun texte détecté dans l’image.": "画像内にテキストが検出されませんでした。",
   "Sélectionnez Index Translate Omni pour traduire cette image.": "画像を翻訳するには Index Translate Omni を選択してください。",
-  "Images PNG, JPEG ou WebP · traduction en TXT avec Index Translate Omni": "PNG、JPEG、WebP 画像 · Index Translate Omni で TXT に翻訳"
+  "Images PNG, JPEG ou WebP · traduction en TXT avec Index Translate Omni": "PNG、JPEG、WebP 画像 · Index Translate Omni で TXT に翻訳",
+  "Gestion des téléchargements": "ダウンロード管理",
+  "Performances du serveur": "サーバー性能",
+  "Télécharger automatiquement les ressources au démarrage": "起動時にリソースを自動ダウンロード",
+  "Autoriser les téléchargements manuels depuis les paramètres": "設定からの手動ダウンロードを許可",
+  "help.offline": "起動時に指定したArgosモデルと辞書をインストールします。オンライン翻訳には影響しません。",
+  "help.manual": "管理者がモデル、辞書、音声をダウンロードできます。インターネット接続が必要です。",
+  "help.readAloud": "Piperの読み上げサービスを起動または停止します。音声はPiperタブで選択します。",
+  "help.autoText": "対応エンジンでは入力が止まると翻訳します。",
+  "help.ltLimit": "LibreTranslate に一度に送る文字数です。−1 で無制限。ファイルサイズ制限は変わりません。"
 }
