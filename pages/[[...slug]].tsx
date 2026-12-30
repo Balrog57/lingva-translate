@@ -549,7 +549,7 @@ const Page: NextPage<Props> = (props) => {
                     />
                 </Stack>
                 {[1, 2].map(index => flags[index === 1 ? "files" : "audio"] !== false && <div key={index} hidden={mode !== index} style={{ width: "100%" }}>
-                    <LocalDocument automatic={!manualExternal && flags.automatic !== false} speechEnabled={flags.speech !== false} revision={revisions[index === 1 ? documentEngine ?? engine : engine]}
+                    <LocalDocument model={models[index === 1 ? documentEngine ?? engine : engine]} automatic={!manualExternal && flags.automatic !== false} speechEnabled={flags.speech !== false} revision={revisions[index === 1 ? documentEngine ?? engine : engine]}
                         engineControl={index === 2 && mode === 2 && props.type === ResponseType.HOME && props.local && <div>
                             <FormLabel htmlFor="voice-engine" m={0} minH={6} fontSize="sm">{t("Moteur")}</FormLabel>
                             <Select id="voice-engine" mt={1} value={activeEngine} isDisabled={isLoading}
@@ -593,7 +593,7 @@ export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
                 type: ResponseType.HOME,
                 local: true,
                 speech: process.env.LINGVA_AUDIO_MODE !== "off",
-                defaultEngine: translationProvider(),
+                defaultEngine: process.env.LINGVA_DEFAULT_ENGINE || translationProvider(),
                 availableLanguages
             },
             revalidate: 60

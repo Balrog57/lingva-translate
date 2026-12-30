@@ -30,7 +30,7 @@ export default async function translate(req: NextApiRequest, res: NextApiRespons
     if (engine === "google-scraper")
         return googleResponse(res, source, target, text, googleConfirmed);
     if (engine !== "libretranslate" && engine !== "google-cloud")
-        return llmResponse(res, engine, text, source, target, context, useContext !== false);
+        return llmResponse(res, engine, text, source, target, context, useContext !== false, false, req.body.feature === "books");
 
     const pieces = text.split(/(\r\n|\r|\n)/);
     if (pieces.filter(part => /\p{L}/u.test(part)).length > 100)

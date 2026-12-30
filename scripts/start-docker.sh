@@ -92,15 +92,42 @@ export NEXT_PUBLIC_FORCE_DEFAULT_THEME="${force_default_theme:-${NEXT_PUBLIC_FOR
 export NEXT_PUBLIC_DEFAULT_SOURCE_LANG="${default_source_lang:-${NEXT_PUBLIC_DEFAULT_SOURCE_LANG:-}}"
 export NEXT_PUBLIC_DEFAULT_TARGET_LANG="${default_target_lang:-${NEXT_PUBLIC_DEFAULT_TARGET_LANG:-}}"
 
+# Public routes and the UI follow the configured default. The scraper library
+# also uses its provider setting for the optional Argos client.
+export LINGVA_DEFAULT_ENGINE="${LINGVA_TRANSLATION_PROVIDER:-google-scraper}"
+case "$LINGVA_DEFAULT_ENGINE" in
+    google-scraper|libretranslate|google-cloud) ;;
+    *) echo "Unknown translation provider" >&2; exit 1 ;;
+esac
 if [[ "${LINGVA_OFFLINE:-0}" == 1 ]]; then
-    if [[ "$LINGVA_TRANSLATION_PROVIDER" != libretranslate || -n "${LINGVA_LIBRETRANSLATE_URL:-}" ]]; then
-        echo "Offline mode requires the bundled LibreTranslate service." >&2
-        exit 1
+    export LINGVA_DEFAULT_ENGINE=libretranslate
+    if [[ -n "${LINGVA_LIBRETRANSLATE_URL:-}" ]]; then exit 1; fi
+fi
+export LINGVA_TRANSLATION_PROVIDER="$LINGVA_DEFAULT_ENGINE"
+export LT_UPDATE_MODELS=false LT_INSTALL_MODELS=false
+rm -f /tmp/lingva-engine.pid
+if [[ "${LINGVA_OFFLINE:-0}" == 1 ]]; then
+    export LINGVA_AUDIO_MODE=local LINGVA_ENABLE_LEGACY_AUDIO=false HF_HUB_OFFLINE=1
+fi
+if [[ "$LINGVA_DEFAULT_ENGINE" != google-cloud ]]; then
+    if [[ -n "${LINGVA_LIBRETRANSLATE_URL:-}" ]]; then
+        export LINGVA_TRANSLATION_PROVIDER=libretranslate
+    else
+        if [[ -n "${LT_LOAD_ONLY:-}" || "${LINGVA_OFFLINE:-0}" == 1 ]]; then
+            /app/venv/bin/python /opt/lingva/scripts/prepare-libretranslate.py
+        fi
+        if compgen -G "$model_dir/share/argos-translate/packages/*/metadata.json" >/dev/null; then
+            export LINGVA_TRANSLATION_PROVIDER=libretranslate
+        else
+            if [[ "$LINGVA_DEFAULT_ENGINE" == libretranslate ]]; then
+                echo "LibreTranslate selected without installed models or a remote URL." >&2
+                exit 1
+            fi
+            # No implicit download and no redirection of local requests to Google.
+            export LINGVA_TRANSLATION_PROVIDER=google-scraper
+            echo "No Argos model installed. LibreTranslate is optional."
+        fi
     fi
-    if [[ "${LINGVA_AUDIO_MODE:-local}" != off ]]; then export LINGVA_AUDIO_MODE=local; fi
-    export LINGVA_ENABLE_LEGACY_AUDIO=false HF_HUB_OFFLINE=1
-    export LT_UPDATE_MODELS=false LT_INSTALL_MODELS=false
-    if [[ "${LINGVA_DICTIONARY_MODE:-off}" != local ]]; then export LINGVA_DICTIONARY_MODE=off; fi
 fi
 case "$LINGVA_TRANSLATION_PROVIDER" in
     libretranslate)
@@ -117,14 +144,13 @@ case "$LINGVA_TRANSLATION_PROVIDER" in
             export ARGOS_CHUNK_TYPE="${ARGOS_CHUNK_TYPE:-MINISBD}"
             # Existing volumes can contain only some models. The upstream boot
             # skips installation when any two packages are already installed.
-            /app/venv/bin/python /opt/lingva/scripts/prepare-libretranslate.py
             # Keep the startup selection for provisioning, load optional installed pairs too.
             # Docker preserves /tmp across restarts but assigns a fresh PID namespace.
             rm -f /tmp/lingva-engine.pid
             export GUNICORN_CMD_ARGS="--pid /tmp/lingva-engine.pid"
             LT_LOAD_ONLY="" PYTHONPATH="/opt/lingva/scripts/engine:/opt/lingva/scripts${translation_path:+:$translation_path}" /app/scripts/entrypoint.sh &
             engine_pid=$!
-            echo "Waiting for local LibreTranslate (initial model downloads can take time)..."
+            echo "Waiting for installed LibreTranslate models..."
             deadline=$((SECONDS + ${LIBRETRANSLATE_STARTUP_TIMEOUT:-3600}))
             until curl --noproxy '*' -fsS --max-time 3 "$LINGVA_LIBRETRANSLATE_URL/languages" >/dev/null 2>&1; do
                 if ! kill -0 "$engine_pid" 2>/dev/null || (( SECONDS >= deadline )); then
@@ -133,7 +159,6 @@ case "$LINGVA_TRANSLATION_PROVIDER" in
                 fi
                 sleep 5
             done
-            curl --noproxy '*' -fsS --max-time 10 "$LINGVA_LIBRETRANSLATE_URL/languages" | /app/venv/bin/python /opt/lingva/scripts/prepare-libretranslate.py verify
         fi
         ;;
     google-cloud)
@@ -147,7 +172,7 @@ case "$LINGVA_TRANSLATION_PROVIDER" in
 esac
 
 cd /opt/lingva
-if [[ "${LINGVA_DICTIONARY_MODE:-off}" == local ]]; then
+if [[ "${LINGVA_DICTIONARY_MODE:-off}" == local && -n "${LINGVA_DICTIONARY_LANGUAGES:-}" ]]; then
     if [[ "${LINGVA_OFFLINE:-0}" == 1 ]]; then
         IFS=, read -ra editions <<< "${LINGVA_DICTIONARY_LANGUAGES:-en,fr}"
         for code in "${editions[@]}"; do
