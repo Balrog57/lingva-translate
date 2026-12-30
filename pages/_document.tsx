@@ -1,11 +1,11 @@
-import { ColorModeScript } from "@chakra-ui/color-mode";
+import { ColorModeScript } from "@chakra-ui/react";
 import Document, { Html, Head, Main, NextScript } from "next/document";
 import theme from "@theme";
 
 export default class MyDocument extends Document {
     render() {
         return (
-            <Html lang="en">
+            <Html lang="fr">
                 <Head />
                 <body>
                     <ColorModeScript initialColorMode={theme.config.initialColorMode} />

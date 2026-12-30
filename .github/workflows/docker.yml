@@ -15,6 +15,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Audit production dependencies
+        run: |
+          status=0
+          docker run --rm -v "$PWD:/src:ro" -w /src node:22-bookworm-slim yarn audit --groups dependencies --json > "$RUNNER_TEMP/lingva-audit.jsonl" || status=$?
+          grep '"type":"auditSummary"' "$RUNNER_TEMP/lingva-audit.jsonl"
+          if (( status & 8 )); then echo "::warning::High severity dependencies remain"; fi
+          if (( status & 16 )); then exit 1; fi
       - name: Build image
         run: docker build -t lingva-under-test .
       - name: Run existing UI unit tests

@@ -1,7 +1,9 @@
+import { admit } from "@utils/admission";
 import { NextApiHandler } from "next";
 import NextCors from "nextjs-cors";
 import { isValidCode, LanguageType, TranslationInfo, TranslationProviderError } from "lingva-scraper";
-import { getEnrichedTranslation, getPronunciationAudio } from "lingva-scraper/dist/server";
+import { getPronunciationAudio } from "@utils/speech";
+import { defaultTranslation as getEnrichedTranslation } from "@utils/defaultTranslation";
 
 type Data = {
     translation: string,
@@ -15,6 +17,7 @@ type Data = {
 const methods = ["GET"];
 
 const handler: NextApiHandler<Data> = async (req, res) => {
+    if (!admit(req, res)) return;
     await NextCors(req, res, {
         methods,
         origin: "*",

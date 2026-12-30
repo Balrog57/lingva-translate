@@ -1,0 +1,10 @@
+{
+  "name": "lingva-domutils-compat",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.cjs",
+  "dependencies": {
+    "domutils-core": "npm:domutils@4.1.0",
+    "domhandler": "5.0.3"
+  }
+}

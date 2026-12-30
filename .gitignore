@@ -45,3 +45,9 @@ cypress/screenshots
 **/public/workbox-*.js*
 **/public/sw.js*
 **/public/worker-*.js*
+.env
+.env.*
+__pycache__/
+*.pyc
+*.log
+*.tsbuildinfo

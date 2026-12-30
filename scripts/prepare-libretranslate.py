@@ -18,10 +18,6 @@ def selection():
     limited = bool(raw and raw.lower() != "all")
     required = {normalized(code.strip()) for code in raw.split(",") if code.strip()} if limited else {"en", "fr"}
     required.add("en")
-    for variable in ("NEXT_PUBLIC_DEFAULT_SOURCE_LANG", "NEXT_PUBLIC_DEFAULT_TARGET_LANG"):
-        code = os.environ.get(variable, "").strip()
-        if code and code != "auto":
-            required.add(normalized(code))
     return required, limited
 
 
@@ -45,6 +41,9 @@ def check_required(required, pairs):
 def prepare():
     required, limited = selection()
     installed = installed_models()
+    if os.environ.get("LINGVA_OFFLINE") == "1":
+        check_required(required, installed)
+        return
     try:
         package.update_package_index()
         available = [model for model in package.get_available_packages() if all(pair(model))]

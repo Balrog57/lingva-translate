@@ -1,6 +1,8 @@
+import { admit } from "@utils/admission";
 import { NextApiHandler } from "next";
 import NextCors from "nextjs-cors";
-import { getAvailableLanguages, LangCode } from "lingva-scraper";
+import { defaultLanguages as getAvailableLanguages } from "@utils/defaultTranslation";
+import { LangCode } from "lingva-scraper";
 
 type Data = {
     languages: {
@@ -14,6 +16,7 @@ type Data = {
 const methods = ["GET"];
 
 const handler: NextApiHandler<Data> = async (req, res) => {
+    if (!admit(req, res)) return;
     await NextCors(req, res, {
         methods,
         origin: "*",

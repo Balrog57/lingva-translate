@@ -1,4 +1,4 @@
-import { replaceExceptedCode, isValidCode, LanguageType, LangCode } from "lingva-scraper";
+import { replaceExceptedCode, isValidCode, LanguageType, LangCode } from "lingva-scraper/dist/utils/language";
 
 const defaultSourceLang = process.env["NEXT_PUBLIC_DEFAULT_SOURCE_LANG"];
 const defaultTargetLang = process.env["NEXT_PUBLIC_DEFAULT_TARGET_LANG"];
@@ -66,7 +66,7 @@ export default function reducer(state: State, action: Action): State {
     switch (action.type) {
         case Actions.SET_FIELD: {
             const { key, value } = action.payload;
-            return { ...state, [key]: value };
+            return Object.is(state[key], value) ? state : { ...state, [key]: value };
         }
         case Actions.SET_SOURCE: {
             const { code } = action.payload;

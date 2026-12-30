@@ -1,8 +1,11 @@
-import { ApolloServer, gql, IResolvers, ApolloError, UserInputError } from "apollo-server-micro";
+import { admit } from "@utils/admission";
+import { ApolloServer, HeaderMap } from "@apollo/server";
+import type { IResolvers } from "@graphql-tools/utils";
+import { GraphQLError } from "graphql";
 import { NextApiHandler } from "next";
 import NextCors from "nextjs-cors";
 import {
-    getAvailableLanguages,
+
     TranslationProviderError,
     replaceExceptedCode,
     isValidCode,
@@ -10,9 +13,10 @@ import {
     languageList,
     LangCode
 } from "lingva-scraper";
-import { getEnrichedTranslation, getPronunciationAudio } from "lingva-scraper/dist/server";
+import { getPronunciationAudio } from "@utils/speech";
+import { defaultLanguages as getAvailableLanguages, defaultTranslation as getEnrichedTranslation } from "@utils/defaultTranslation";
 
-export const typeDefs = gql`
+export const typeDefs = `
     enum LangType {
         SOURCE,
         TARGET
@@ -82,16 +86,16 @@ export const typeDefs = gql`
     }
 `;
 
-export const resolvers: IResolvers = {
+export const resolvers: IResolvers<any, Record<string, never>> = {
     Query: {
         async translation(_, args) {
             const { source, target, query } = args;
 
             if (!isValidCode(source, LanguageType.SOURCE) || !isValidCode(target, LanguageType.TARGET))
-                throw new UserInputError("Invalid language code");
+                throw new GraphQLError("Invalid language code", { extensions: { code: "BAD_USER_INPUT" } });
 
             const { translation, info } = await getEnrichedTranslation(source, target, query).catch(error => {
-                throw new ApolloError(error instanceof TranslationProviderError ? error.message : "An error occurred while retrieving the translation");
+                throw new GraphQLError(error instanceof TranslationProviderError ? error.message : "An error occurred while retrieving the translation");
             });
             return {
                 source: {
@@ -123,7 +127,7 @@ export const resolvers: IResolvers = {
             const { lang, query } = args;
 
             if (!isValidCode(lang))
-                throw new UserInputError("Invalid language code");
+                throw new GraphQLError("Invalid language code", { extensions: { code: "BAD_USER_INPUT" } });
 
             return {
                 lang: {
@@ -146,11 +150,11 @@ export const resolvers: IResolvers = {
             async audio(parent) {
                 const { lang, text } = parent;
                 const code = lang.code === "auto" && parent.detected?.code ? parent.detected.code : lang.code;
-                if (code === "auto") throw new ApolloError("Source language could not be detected for audio");
+                if (code === "auto") throw new GraphQLError("Source language could not be detected for audio");
                 const parsedLang = replaceExceptedCode(LanguageType.TARGET, code);
                 const audio = await getPronunciationAudio(parsedLang, text);
                 if (!audio)
-                    throw new ApolloError("An error occurred while retrieving the audio");
+                    throw new GraphQLError("An error occurred while retrieving the audio");
                 return audio;
             }
         }
@@ -163,22 +167,37 @@ export const resolvers: IResolvers = {
     }
 };
 
-export const config = {
-    api: {
-        bodyParser: false
-    }
-};
-
-const apolloHandler = new ApolloServer({ typeDefs, resolvers }).createHandler({ path: "/api/graphql" });
+const server = new ApolloServer<Record<string, never>>({
+    typeDefs, resolvers, allowBatchedHttpRequests: true,
+    includeStacktraceInErrorResponses: false
+});
+const ready = server.start();
 
 const handler: NextApiHandler = async (req, res) => {
-    await NextCors(req, res, {
-        methods: ["GET", "POST"],
-        origin: "*"
+    if (!admit(req, res)) return;
+    await NextCors(req, res, { methods: ["GET", "POST"], origin: "*" });
+    if (req.method === "OPTIONS") return res.end();
+    await ready;
+    const headers = new HeaderMap();
+    for (const [name, value] of Object.entries(req.headers))
+        if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+    // Preserve public, read-only GET queries for plain HTTP clients and same-origin links.
+    // Keep Apollo's preflight checks for cross-site browser requests.
+    const site = req.headers["sec-fetch-site"];
+    if (req.method === "GET" && !req.headers.origin && !req.headers.cookie && !req.headers.authorization &&
+        (!site || site === "same-origin" || site === "none"))
+        headers.set("apollo-require-preflight", "true");
+    const result = await server.executeHTTPGraphQLRequest({
+        httpGraphQLRequest: {
+            method: req.method || "GET", headers, body: req.body,
+            search: new URL(req.url || "/", "http://localhost").search
+        },
+        context: async () => ({})
     });
-
-    if (req.method !== "OPTIONS")
-        return apolloHandler(req, res);
+    for (const [key, value] of result.headers) res.setHeader(key, value);
+    res.status(result.status ?? 200);
+    if (result.body.kind === "complete") return res.end(result.body.string);
+    for await (const chunk of result.body.asyncIterator) res.write(chunk);
     res.end();
 };
 

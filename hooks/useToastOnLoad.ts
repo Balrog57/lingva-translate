@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { useToast, ToastId, UseToastOptions } from "@chakra-ui/react";
+import { createElement, useEffect, useRef } from "react";
+import { Alert, AlertIcon, CloseButton, useToast, ToastId, UseToastOptions } from "@chakra-ui/react";
 
 const useToastOnLoad = ({
     title,
@@ -23,6 +23,12 @@ const useToastOnLoad = ({
             title,
             description,
             status,
+            render: status === "error" ? ({ onClose }) =>
+                createElement(Alert, { status, role: "alert", borderRadius: "md" },
+                    createElement(AlertIcon),
+                    createElement("div", { style: { flex: 1 } }, createElement("strong", null, title),
+                        createElement("div", null, description)),
+                    createElement(CloseButton, { onClick: onClose })) : undefined,
             duration: null,
             isClosable: true,
             onCloseComplete: () => {

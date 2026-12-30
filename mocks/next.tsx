@@ -1,5 +1,5 @@
 import { FC, PropsWithChildren } from "react";
-import { RouterContext } from "next/dist/shared/lib/router-context";
+import { RouterContext } from "next/dist/shared/lib/router-context.shared-runtime";
 
 export const routerMock = {
     basePath: "",
@@ -10,6 +10,7 @@ export const routerMock = {
     push: jest.fn().mockResolvedValue(true),
     replace: jest.fn().mockResolvedValue(true),
     reload: jest.fn(),
+    forward: jest.fn(),
     back: jest.fn(),
     prefetch: jest.fn().mockResolvedValue(undefined),
     beforePopState: jest.fn(),
