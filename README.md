@@ -10,6 +10,11 @@ Free and open-source translation web application with configurable translation e
 
 ## Features
 
+This branch builds its own image with Docker Compose. Google Scraper is the default.
+Set a private `LINGVA_ADMIN_TOKEN` to install resources from settings. The server
+tab shows storage by category, including OpenVINO weights under Whisper.
+Transfer estimates cover the download only. Indexing and installation are separate phases.
+
 - **Translation:** choose self-hosted LibreTranslate, official Google Cloud Translation Basic or the legacy anonymous Google scraper. The available language list depends on the selected provider.
 - **Automatic detection:** LibreTranslate uses its language detector, supplemented by [TinyLD](https://github.com/komodojp/tinyld) for unambiguous short phrases. If detection fails, select the source language manually.
 - **Pronunciation:** offline speech synthesis with eSpeak NG and MP3 encoding with LAME, with WAV as a fallback. Available languages and pronunciation quality depend on the installed voices. Speech is limited to 200 characters per request.
@@ -26,31 +31,34 @@ The public Docker image is available from [GitHub Container Registry](https://gi
 
 | Provider | Configuration | Requirements |
 | --- | --- | --- |
-| LibreTranslate (Docker default) | `libretranslate` | Local Argos models; initial network access for missing downloads. No per-request API charges. |
+| LibreTranslate | `libretranslate` | Local Argos models; manual installation in settings. No per-request API charges. |
 | Google Cloud Translation Basic | `google-cloud` | Internet connection and Google Cloud API key; [pricing and quotas](https://cloud.google.com/translate/pricing) apply. No local translation models. |
-| Legacy Google scraper | `google-scraper` | Internet connection; the anonymous Google service can return HTTP 429 or CAPTCHA pages. |
+| Google scraper (Docker default) | `google-scraper` | Internet connection; the anonymous Google service can return HTTP 429 or CAPTCHA pages. |
 
 The translation provider is selected with `LINGVA_TRANSLATION_PROVIDER`. Each request uses the selected engine. Audio and dictionary modes can be chosen independently. The local translation, audio and dictionary modes process queries on the server once their required data is installed. The remote modes send the relevant query to their respective services.
 
-### Docker Compose — local translation and dictionary
+### Docker Compose — Google scraper and optional local resources
 
-Save the following as `compose.yaml`. Replace `lingva.example.com` with your instance's actual domain.
+Use the supplied `compose.yml` in this checkout, or save this example as `compose.yaml`. Set a private `LINGVA_ADMIN_TOKEN` of at least 24 random characters in your environment to manage resources. Replace `lingva.example.com` with your instance's actual domain.
 
 ```yaml
 services:
   lingva:
     container_name: lingva
-    image: ghcr.io/thana-teros/lingva-translate:0.3.3
+    build:
+      context: .
+      target: standard
+    image: lingva-dev:local
     restart: unless-stopped
     environment:
       - site_domain=lingva.example.com
       - force_default_theme=light
       - default_source_lang=auto
       - default_target_lang=fr
-      - LINGVA_TRANSLATION_PROVIDER=libretranslate
+      - LINGVA_TRANSLATION_PROVIDER=google-scraper
+      - LINGVA_ADMIN_TOKEN=${LINGVA_ADMIN_TOKEN}
       - LINGVA_AUDIO_MODE=local
       - LINGVA_DICTIONARY_MODE=local
-      - LINGVA_DICTIONARY_LANGUAGES=en,fr
     ports:
       - "3000:3000"
     volumes:
@@ -60,7 +68,7 @@ volumes:
   lingva-models:
 ```
 
-By default, the container attempts to install all available translation models, prioritizing English, French and the configured default languages. To reduce initial download time and storage, add `LT_LOAD_ONLY=en,fr,de,es` to the environment, adjusting the list to your needs. English and configured default languages are included automatically. LibreTranslate runs on a private loopback address inside the same container.
+The default source and target languages only set the initial selection. Install resources manually in the password-protected settings. Use Server to check disk usage and free space. Restart after installing the first local Argos model.
 
 ### Docker Compose — Google Cloud translation and online dictionary
 
@@ -70,7 +78,10 @@ Enable [Cloud Translation Basic](https://cloud.google.com/translate/docs/setup) 
 services:
   lingva:
     container_name: lingva
-    image: ghcr.io/thana-teros/lingva-translate:0.3.3
+    build:
+      context: .
+      target: standard
+    image: lingva-dev:local
     restart: unless-stopped
     environment:
       - site_domain=lingva.example.com
@@ -102,7 +113,7 @@ docker compose up -d
 docker compose logs -f lingva
 ```
 
-Open `http://localhost:3000` on the Docker host (or your configured domain). The initial preparation of the translation models can take a substantial amount of time. The logs show model downloads and engine readiness. Local dictionary indexes are prepared in the background, so translations can be available before dictionary lookup finishes.
+Open `http://localhost:3000` on the Docker host (or your configured domain). No models or dictionaries are downloaded at startup.
 
 To update an existing installation, keep the same volume, change the image tag in Compose and run the commands above. Existing partially populated model volumes are repaired at startup, missing optional models are retried on restart, and the application checks that required languages are available before starting. The entrypoint prepares volume ownership if necessary, then runs the services as an unprivileged user.
 
@@ -111,7 +122,8 @@ To update an existing installation, keep the same volume, change the image tag i
 The same local configuration is also available using Docker directly.
 
 ```sh
-docker run -d --name lingva --restart unless-stopped -p 3000:3000 -e site_domain=lingva.example.com -e default_source_lang=auto -e default_target_lang=fr -e LINGVA_TRANSLATION_PROVIDER=libretranslate -e LINGVA_AUDIO_MODE=local -e LINGVA_DICTIONARY_MODE=local -e LINGVA_DICTIONARY_LANGUAGES=en,fr -v lingva-models:/home/libretranslate/.local ghcr.io/thana-teros/lingva-translate:0.3.3
+docker build --target standard -t lingva-dev:local .
+docker run -d -e LINGVA_ADMIN_TOKEN --name lingva --restart unless-stopped -p 3000:3000 -e site_domain=lingva.example.com -e default_source_lang=auto -e default_target_lang=fr -e LINGVA_TRANSLATION_PROVIDER=google-scraper -e LINGVA_AUDIO_MODE=local -e LINGVA_DICTIONARY_MODE=local -v lingva-models:/home/libretranslate/.local lingva-dev:local
 ```
 
 ### Configuration reference
@@ -123,15 +135,13 @@ docker run -d --name lingva --restart unless-stopped -p 3000:3000 -e site_domain
 | `default_source_lang` | `auto` | Initial source language. Alias `NEXT_PUBLIC_DEFAULT_SOURCE_LANG`. |
 | `default_target_lang` | `en` | Initial target language. Alias `NEXT_PUBLIC_DEFAULT_TARGET_LANG`. |
 | `PORT` | `3000` | Internal HTTP port. Adjust the container-side port mapping accordingly. |
-| `LINGVA_TRANSLATION_PROVIDER` | `libretranslate` | `libretranslate`, `google-cloud` or `google-scraper`. |
-| `LT_LOAD_ONLY` | All available models | Comma-separated model languages, e.g. `en,fr,de,es`. Applies to the integrated LibreTranslate engine. |
+| `LINGVA_TRANSLATION_PROVIDER` | `google-scraper` | `libretranslate`, `google-cloud` or `google-scraper`. |
 | `LINGVA_LIBRETRANSLATE_URL` | Integrated engine | Optional URL of an existing LibreTranslate service. The container skips its integrated translation engine when this is set. |
 | `LINGVA_LIBRETRANSLATE_API_KEY` | — | Optional API key for an external LibreTranslate service. |
 | `LIBRETRANSLATE_STARTUP_TIMEOUT` | `3600` | Seconds to wait for the integrated engine to become ready after model preparation. |
 | `LINGVA_GOOGLE_API_KEY` | — | Required for `google-cloud`. |
 | `LINGVA_AUDIO_MODE` | `local` | `local`, `legacy` or `off`. Legacy speech uses the anonymous Google endpoint and may be rate limited; set `LINGVA_ENABLE_LEGACY_AUDIO=true` when using it with a non-legacy translation provider. |
 | `LINGVA_DICTIONARY_MODE` | `local` | `local`, `wiktionary` or `off`. |
-| `LINGVA_DICTIONARY_LANGUAGES` | `en,fr` | Comma-separated local dictionary editions. |
 | `LINGVA_DICTIONARY_DIR` | `/home/libretranslate/.local/share/lingva-dictionaries` | Directory for local dictionary indexes. Keep it on persistent storage. |
 
 ### Dictionary modes

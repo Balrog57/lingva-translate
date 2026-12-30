@@ -42,23 +42,12 @@ if [[ -f "$model_dir/server.json" ]]; then
     ' "$model_dir/server.json")
     while IFS="=" read -r name value; do
         case "$name" in
-            LINGVA_OFFLINE|LINGVA_MANUAL_DOWNLOADS|LINGVA_ENABLE_GOOGLE_SCRAPER|LINGVA_NLLB|LINGVA_PIPER|LINGVA_OPENVINO|LINGVA_DOCUMENT_MIB|LT_CHAR_LIMIT|ARGOS_INTRA_THREADS|LINGVA_SBD_THREADS|LINGVA_BUILD_CPUS)
+            LINGVA_ENABLE_GOOGLE_SCRAPER|LINGVA_NLLB|LINGVA_PIPER|LINGVA_OPENVINO|LINGVA_DOCUMENT_MIB|LT_CHAR_LIMIT|ARGOS_INTRA_THREADS|LINGVA_SBD_THREADS|LINGVA_BUILD_CPUS)
                 [[ "$value" =~ ^-?[0-9]+$ ]] && export "$name=$value" ;;
         esac
     done <<< "$settings"
 fi
 
-# Explicit provisioning lists opt into startup downloads unless overridden.
-if [[ -z "${LINGVA_OFFLINE:-}" && ( -n "${LT_LOAD_ONLY:-}" || -n "${LINGVA_DICTIONARY_LANGUAGES:-}" ) ]]; then
-    export LINGVA_OFFLINE=0
-fi
-# Keep explicit offline-only deployments closed. Fresh installs allow manual downloads.
-if [[ "${LINGVA_OFFLINE:-0}" == 1 ]]; then
-    export LINGVA_MANUAL_DOWNLOADS="${LINGVA_MANUAL_DOWNLOADS:-0}"
-else
-    export LINGVA_MANUAL_DOWNLOADS="${LINGVA_MANUAL_DOWNLOADS:-1}"
-fi
-export LINGVA_OFFLINE="${LINGVA_OFFLINE:-1}"
 # Preserve the original settings key across upgrades for all GPU backends.
 export LINGVA_OPENVINO="${LINGVA_OPENVINO:-1}"
 if [[ "$LINGVA_OPENVINO" == 0 ]]; then
@@ -83,14 +72,12 @@ translation_path="${PYTHONPATH:-}"
 nllb_pid=""
 engine_pid=""
 app_pid=""
-dictionary_pid=""
 speech_pid=""
 cleanup() {
     if [[ -n "$nllb_pid" ]]; then kill "$nllb_pid" 2>/dev/null || true; fi
     if [[ -n "$speech_pid" ]]; then kill "$speech_pid" 2>/dev/null || true; fi
     if [[ -n "$app_pid" ]]; then kill "$app_pid" 2>/dev/null || true; fi
     if [[ -n "$engine_pid" ]]; then kill "$engine_pid" 2>/dev/null || true; fi
-    if [[ -n "$dictionary_pid" ]]; then kill "$dictionary_pid" 2>/dev/null || true; fi
     wait || true
 }
 trap cleanup EXIT
@@ -111,16 +98,11 @@ esac
 export LINGVA_TRANSLATION_PROVIDER="$LINGVA_DEFAULT_ENGINE"
 export LT_UPDATE_MODELS=false LT_INSTALL_MODELS=false
 rm -f /tmp/lingva-engine.pid
-if [[ "${LINGVA_OFFLINE:-0}" == 1 ]]; then
-    export LINGVA_AUDIO_MODE=local LINGVA_ENABLE_LEGACY_AUDIO=false HF_HUB_OFFLINE=1
-fi
+export HF_HUB_OFFLINE=1
 if [[ "$LINGVA_DEFAULT_ENGINE" != google-cloud ]]; then
     if [[ -n "${LINGVA_LIBRETRANSLATE_URL:-}" ]]; then
         export LINGVA_TRANSLATION_PROVIDER=libretranslate
     else
-        if [[ -n "${LT_LOAD_ONLY:-}" && "${LINGVA_OFFLINE:-0}" != 1 ]]; then
-            /app/venv/bin/python /opt/lingva/scripts/prepare-libretranslate.py
-        fi
         if compgen -G "$model_dir/share/argos-translate/packages/*/metadata.json" >/dev/null; then
             export LINGVA_TRANSLATION_PROVIDER=libretranslate
         else
@@ -171,10 +153,6 @@ case "$LINGVA_TRANSLATION_PROVIDER" in
 esac
 
 cd /opt/lingva
-if [[ "${LINGVA_DICTIONARY_MODE:-off}" == local && -n "${LINGVA_DICTIONARY_LANGUAGES:-}" && "${LINGVA_OFFLINE:-0}" != 1 ]]; then
-    python3 node_modules/lingva-scraper/scripts/dictionary.py install "$LINGVA_DICTIONARY_DIR" "$LINGVA_DICTIONARY_LANGUAGES" &
-    dictionary_pid=$!
-fi
 # Docker recreates this writable layer on image or environment changes.
 # Only reuse a completed build on restart of the same container.
 build_limits="15.5.31:${LINGVA_DOCUMENT_MIB:-20}:${LT_CHAR_LIMIT:--1}"

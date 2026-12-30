@@ -1,3 +1,4 @@
+import { StoragePanel } from "./ResourceStats";
 import Help from "./Help";
 import { Features } from "./Features";
 import { useEffect, useState } from "react";
@@ -25,16 +26,16 @@ export default function ServerSettings({ password }: { password: string }) {
     }
     return <Stack spacing={3}>
         <Features password={password} />
+        <StoragePanel password={password} />
         <Text fontWeight="bold">{t("Réglages nécessitant un redémarrage")}</Text>
         {values && groups.map(({ title, items }) => <Stack key={title} spacing={3}>
             <Text fontWeight="semibold">{t(title)}</Text>
             {items.map(([key, hint]) => {
                 const [label, , min, max] = serverFields[key];
-                const invert = key === "LINGVA_OFFLINE";
                 return min === undefined ?
                     <Help key={key} label={label} hint={hint}>
-                        <Checkbox isChecked={Boolean(values[key]) !== invert} isDisabled={saving}
-                            onChange={e => setValues({ ...values, [key]: Number(e.target.checked !== invert) })}>
+                        <Checkbox isChecked={Boolean(values[key])} isDisabled={saving}
+                            onChange={e => setValues({ ...values, [key]: Number(e.target.checked) })}>
                             {t(label)}
                         </Checkbox>
                     </Help> :
@@ -55,10 +56,6 @@ export default function ServerSettings({ password }: { password: string }) {
 }
 
 const groups = [
-    { title: "Gestion des téléchargements", items: [
-        ["LINGVA_OFFLINE", "help.offline"],
-        ["LINGVA_MANUAL_DOWNLOADS", "help.manual"]
-    ] },
     { title: "Performances du serveur", items: [
         ["LINGVA_OPENVINO", "help.gpu"],
         ["LINGVA_DOCUMENT_MIB", "help.limit"],

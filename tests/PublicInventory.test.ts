@@ -20,10 +20,10 @@ beforeEach(() => {
 });
 afterEach(() => { process.env = original; });
 
-async function call(handler: typeof list | typeof resources, method: string, password?: string) {
+async function call(handler: typeof list | typeof resources, method: string, password?: string, action = "list") {
     const res = { setHeader: jest.fn(), status: jest.fn().mockReturnThis(), json: jest.fn() };
     await handler({ method, headers: { "content-type": "application/json" },
-        body: { action: "list", password } } as any, res as any);
+        body: { action, password } } as any, res as any);
     expect(res.setHeader).toHaveBeenCalledWith("Cache-Control", "no-store");
     return res;
 }
@@ -62,4 +62,11 @@ it("restricts NLLB management to the three pinned versions and authenticated adm
         expect(res.status).toHaveBeenCalledWith(code);
         await new Promise(resolve => setTimeout(resolve, 0));
     }
+});
+
+it.each(["storage", "progress"])("protects %s and keeps it out of the public inventory", async action => {
+    const rejected = await call(resources, "POST", "wrong", action);
+    expect(rejected.status).toHaveBeenCalledWith(403);
+    const publicResponse = await call(resources, "GET", undefined, action);
+    expect(Object.keys(publicResponse.json.mock.calls[0][0]).sort()).toEqual(["enabled", "items"]);
 });

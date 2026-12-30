@@ -32,8 +32,8 @@ RUN grep -q -- '--max-requests 250 ' /app/scripts/entrypoint.sh \
     && sed -i 's/--max-requests 250 /--max-requests 0 /' /app/scripts/entrypoint.sh \
     && cat scripts/engine/worker_exit.py >> /app/scripts/gunicorn_conf.py \
     && chmod +x scripts/start-docker.sh && chown 1032:1032 /opt/lingva
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 LINGVA_TRANSLATION_PROVIDER=google-scraper LINGVA_DICTIONARY_MODE=local LINGVA_DICTIONARY_LANGUAGES=""
-ENV LINGVA_WHISPER_MODEL=/models/whisper LINGVA_WHISPER_MODELS=/models/extra LT_LOAD_ONLY="" \
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 LINGVA_TRANSLATION_PROVIDER=google-scraper LINGVA_DICTIONARY_MODE=local
+ENV LINGVA_WHISPER_MODEL=/models/whisper LINGVA_WHISPER_MODELS=/models/extra \
     LINGVA_BUILD_CPUS=2 LINGVA_PIPER=1 LINGVA_NLLB=1 LINGVA_SBD_THREADS=1 ARGOS_INTRA_THREADS=2
 LABEL org.opencontainers.image.source="https://github.com/Thana-Teros/lingva-translate"
 EXPOSE 3000

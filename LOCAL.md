@@ -17,7 +17,7 @@ environment when using Docker. The test service uses English and French.
    For an existing anonymous installation, copy the contents of the old volume
    to the new volume before switching and keep the original as a backup.
    No Argos or dictionary downloads are required. Open Settings → Server to manage
-   startup downloads, manual downloads, backends, limits and CPU threads.
+   resource storage, backends, limits and CPU threads.
    Saving restarts the container. A limit change also rebuilds Next.js.
    Wait for readiness before reloading. Finish active jobs before saving.
 4. Configure API addresses, models and keys in Settings → Translation.
@@ -47,7 +47,7 @@ environment when using Docker. The test service uses English and French.
 ## Outside Docker
 
 Google works with no model or key. To select LibreTranslate instead,
-use LINGVA_TRANSLATION_PROVIDER=libretranslate and a trusted self-hosted
+use LINGVA_TRANSLATION_PROVIDER=google-scraper and a trusted self-hosted
 LINGVA_LIBRETRANSLATE_URL (defaults to http://127.0.0.1:5000).
 Set LINGVA_DICTIONARY_MODE=local or off and LINGVA_AUDIO_MODE=local.
 Use Python 3.11 with faster-whisper==1.2.1, LINGVA_WHISPER_PYTHON pointing
@@ -173,11 +173,9 @@ l’installation des ressources.
 
 Pour installer LibreTranslate, choisir les directions voulues dans les paramètres,
 puis redémarrer Lingva après la première installation ou la dernière suppression.
-Les modèles déjà présents sont réutilisés. Pour une installation automatique
-explicite au démarrage, définir LT_LOAD_ONLY=en,fr. Les dictionnaires se
-configurent séparément avec LINGVA_DICTIONARY_LANGUAGES=en,fr.
+Les modèles déjà présents sont réutilisés. Les ressources se téléchargent uniquement à la demande dans les paramètres protégés.
 Un serveur LibreTranslate existant peut être indiqué avec LINGVA_LIBRETRANSLATE_URL.
-Pour le choisir par défaut, définir LINGVA_TRANSLATION_PROVIDER=libretranslate.
+Pour le choisir par défaut, définir LINGVA_TRANSLATION_PROVIDER=google-scraper.
 Pour désactiver Google, utiliser le sélecteur des moteurs dans les paramètres ou,
 sur une nouvelle installation, LINGVA_ENABLE_GOOGLE_SCRAPER=0.
 
@@ -225,9 +223,10 @@ la copie dans le presse-papiers sans l’imprimer dans le terminal.
 
     ssh homelab "sed -n 's/^LINGVA_ADMIN_TOKEN=//p' /DATA/AppData/lingva-translate/.env" | Set-Clipboard
 
-Effacer le presse-papiers après usage. Les ressources de démarrage requises restent
-protégées. Le démarrage sans téléchargement désactive les téléchargements automatiques.
-La seconde case de Serveur autorise les téléchargements manuels confirmés.
+Effacer le presse-papiers après usage. Les installations se lancent uniquement depuis le menu déverrouillé.
+Serveur affiche les tailles sur disque (y compris les poids OpenVINO de Whisper)
+et l’espace libre du volume. Les liens physiques sont comptés une seule fois.
+La durée estimée concerne le transfert. L’indexation des dictionnaires continue ensuite.
 Installer les deux sens nécessaires. Après un changement de modèle, attendre
 le rechargement du moteur puis actualiser la page après une minute. La liste
 statique peut demander une deuxième actualisation. Le dictionnaire seul ne
@@ -275,9 +274,7 @@ Compose monte le dossier dédié `../nllb` en écriture. Le compte du service
 (UID 1032) devient propriétaire de ce dossier si nécessaire. Les quatre
 fichiers du 600M historique à la racine restent utilisables. Les nouvelles
 installations utilisent des sous-dossiers par version. Les empreintes SHA-256
-et les révisions sont fixées dans `scripts/nllb_packages.py`. Par défaut, le démarrage ne télécharge rien (LINGVA_OFFLINE=1).
-Les téléchargements depuis les paramètres sont autorisés (LINGVA_MANUAL_DOWNLOADS=1).
-Pour les bloquer, choisir 0. Ces réglages ne coupent pas les moteurs externes.
+et les révisions sont fixées dans `scripts/nllb_packages.py`. Le démarrage ne télécharge aucune ressource.
 Le réglage de synthèse vocale commande le service Piper. Whisper transcrit le son.
 Si des fichiers sont disponibles dans `../bench-nllb/6`, `13` ou `33`,
 « Installer depuis le serveur » utilise ces copies en lecture seule. La
@@ -288,7 +285,7 @@ nécessiter davantage de mémoire.
 
 LINGVA_NLLB=0 désactive le moteur. Sans poids, le menu le masque.
 LINGVA_ENABLE_GOOGLE_SCRAPER=1 affiche Google Traduction. Cette option envoie
-les passages à Google après confirmation, même avec LINGVA_OFFLINE=1.
+les passages à Google après confirmation.
 Aucun basculement automatique de NLLB vers Google.
 
 ## Administration des moteurs et des ressources
