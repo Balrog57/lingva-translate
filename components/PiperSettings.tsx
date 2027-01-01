@@ -20,10 +20,14 @@ export default function PiperSettings({ password }: { password: string }) {
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const shared = (name: string) => items.some(v => v.name !== name && v.name.split(":")[0] === name.split(":")[0]);
-    const label = (name: string) => name === "fr_FR-upmc-medium:1" ? "Pierre" : name.split("-")[1];
+    const label = ({ name, male }: Voice) => {
+        const gender = male ? t("Homme") : t("Femme");
+        if (shared(name)) return gender;
+        return gender + " · " + (name === "fr_FR-upmc-medium:1" ? "Pierre" : name.split("-")[1]);
+    };
     async function change(action: string, name = "") {
-        if (action === "remove" && !window.confirm(t("Supprimer") + " " + name.split(":")[0] +
-            (shared(name) ? " · " + t("Voix partagées") + " (♀ + ♂)" : "") + " ?")) return;
+        if (action === "remove" && !window.confirm(t("Supprimer") + " " +
+            (shared(name) ? language(name.slice(0, 2)) + " · " + t("Femme") + " + " + t("Homme") : name.split(":")[0]) + " ?")) return;
         setBusy(true);
         setFailed(false);
         try {
@@ -58,19 +62,17 @@ export default function PiperSettings({ password }: { password: string }) {
         {Array.from(new Set(items.map(item => item.lang))).sort((a, b) =>
             language(a).localeCompare(language(b), locale)).map(lang =>
             <Stack key={lang} borderTopWidth="1px" pt={2}>
-                <Text fontWeight="bold">{language(lang)}
-                    {items.some(v => v.lang === lang && shared(v.name)) && " · " + t("Voix partagées")}
-                </Text>
+                <Text fontWeight="bold">{language(lang)}</Text>
                 {password && <Select data-tip="help.voice" size="sm" aria-label={"Piper · " + language(lang)} isDisabled={busy || !items.some(v => v.lang === lang && v.installed)}
                     value={items.find(v => v.lang === lang && v.selected)?.name || ""}
                     onChange={event => change("select", event.target.value)}>
                     {!items.some(v => v.lang === lang && v.installed) && <option value="">{t("Aucune voix installée")}</option>}
                     {items.filter(v => v.lang === lang && v.installed).map(v =>
-                        <option key={v.name} value={v.name}>{label(v.name)} · {v.male ? t("Homme") : t("Femme")}</option>)}
+                        <option key={v.name} value={v.name}>{label(v)}</option>)}
                 </Select>}
                 {items.filter(item => item.lang === lang).map(item =>
                     <Wrap key={item.name} align="center" justify="space-between">
-                        <Text fontSize="sm">{item.male ? t("Homme") : t("Femme")} · {label(item.name)} · {(
+                        <Text fontSize="sm">{label(item)} · {(
                             item.size / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 })} {t("Mio")}</Text>
                         <Wrap align="center">
                             {item.selected && <Text fontSize="sm">✓ {t("Par défaut")}</Text>}
