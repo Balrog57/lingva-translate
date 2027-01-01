@@ -53,3 +53,12 @@ it("localizes unavailable dictation models and explains the current settings tab
         expect(catalog["help.readAloud"]).toContain("TTS");
     }
 });
+
+it("uses the visible action names in localized file and dictation guidance", () => {
+    for (const catalog of Object.values(catalogs)) {
+        expect(catalog["help.Microphone"]).toContain(catalog["Lister les micros"]);
+        expect(catalog["help.Transcrire l’audio"]).toContain(catalog["Transcrire"]);
+        expect(catalog["Ouvrez cet EPUB dans « Traduire un livre »."]).toContain(catalog["Traduire des fichiers"]);
+        expect(catalog["Installez un modèle Whisper ou TinyASR dans les paramètres."]).toContain("STT");
+    }
+});

@@ -188,7 +188,7 @@ it("displays dictionary entries returned by the translation provider", async () 
 it("loads audio & clipboard correctly", async () => {
     render(<Page type={ResponseType.SUCCESS} translation={translationMock} initial={initialMock} info={simpleInfoMock} audio={audioMock} />);
 
-    const btnsAudio = screen.getAllByRole("button", { name: /écouter la prononciation/i });
+    const btnsAudio = screen.getAllByRole("button", { name: /^écouter$/i });
     btnsAudio.forEach(btn => expect(btn).toBeVisible());
     const btnCopy = screen.getByRole("button", { name: /copier dans le presse-papiers/i });
     expect(btnCopy).toBeEnabled();
@@ -214,7 +214,7 @@ it("routes one file through a common document and EPUB picker", async () => {
     expect(picker).not.toHaveAttribute("multiple");
     expect(screen.queryByText("Traduire un livre")).toBeNull();
     await user.upload(picker, new File(["invalid"], "test.epub"));
-    expect(await screen.findByLabelText("Taille maximale des passages")).toBeVisible();
+    expect(await screen.findByLabelText("Longueur maximale des passages")).toBeVisible();
     await user.click(await screen.findByText("Fermer le document et effacer la traduction"));
     await waitFor(() => expect(screen.getByLabelText("Fichier texte")).toBeInTheDocument());
 });
@@ -332,7 +332,7 @@ it("offers the voice model, one translation engine and separate audio import wit
     try {
         render(<Page type={ResponseType.HOME} local />);
         await user.click(await screen.findByText("Transcrire l’audio"));
-        expect(screen.getByRole("combobox", { name: "Modèle vocal" })).toBeVisible();
+        expect(screen.getByRole("combobox", { name: "Modèle de transcription" })).toBeVisible();
         expect(screen.getByRole("combobox", { name: "Moteur" })).toBeVisible();
         expect(screen.getByLabelText("Fichier audio")).toBeEnabled();
         expect(screen.queryByRole("button", { name: "Enregistrer ou ouvrir un audio" })).toBeNull();
@@ -359,7 +359,7 @@ it("filters all modes and requires explicit selection of Google without sending 
         expect(select.querySelectorAll("option")).toHaveLength(1);
         expect(screen.queryByText("Transcrire l’audio")).toBeNull();
         expect(screen.queryByText("Historique temporaire")).toBeNull();
-        expect(screen.queryByLabelText(/écouter la prononciation/i)).toBeNull();
+        expect(screen.queryByLabelText(/^écouter$/i)).toBeNull();
         await waitFor(() => expect(screen.getByLabelText(/traduction automatique/i)).toHaveAttribute("aria-pressed", "true"));
         for (const name of ["Traduire des fichiers"]) {
             await user.click(screen.getByRole("button", { name }));
