@@ -287,3 +287,7 @@ Copyright © 2026 [Thana-Teros](https://github.com/Thana-Teros) & contributors.
 Original copyright © 2021 [thedaviddelta](https://github.com/thedaviddelta) & contributors.
 
 This project is [GNU AGPLv3](./LICENSE) licensed.
+
+## Local speech and files
+
+Choose one TXT, DOCX, SRT, VTT or EPUB file, then start translation. Audio files wait for transcription. Select Whisper or TinyASR on the server and install the required language packs in settings. Piper and optional Qwen3-TTS support progressive playback. Build the local image with WITH_QWEN_TTS=1 for Qwen voices and install the model in settings.
