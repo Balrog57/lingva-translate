@@ -31,6 +31,8 @@ import {
 } from "lingva-scraper/dist/utils/language";
 import { getPronunciationAudio } from "@utils/speech";
 import { defaultTranslation as getEnrichedTranslation } from "@utils/defaultTranslation";
+import LexicalPanel from "@components/LexicalPanel";
+import { pick, Selection } from "@utils/lexical";
 import DictionaryDetails from "@components/DictionaryDetails";
 import { Box, Tooltip, HStack, IconButton, Stack, VStack } from "@chakra-ui/react";
 import { FaExchangeAlt } from "react-icons/fa";
@@ -139,6 +141,7 @@ const Page: NextPage<Props> = (props) => {
         };
     }, [props]);
     const [mode, setMode] = useState(0);
+    const [selectedWord, setSelectedWord] = useState<Selection>();
     // Keep previously opened panels mounted so switching tabs preserves active jobs.
     const [opened, setOpened] = useState(1);
     useEffect(() => { setOpened(previous => previous | (1 << mode)); }, [mode]);
@@ -404,6 +407,15 @@ const Page: NextPage<Props> = (props) => {
         : replaceExceptedCode(LanguageType.TARGET, source);
     const localSpeech = props.type === ResponseType.HOME && props.local && props.speech && flags.speech !== false;
     const transLang = replaceExceptedCode(LanguageType.SOURCE, target);
+    useEffect(() => setSelectedWord(undefined), [query, translation, source, target, engine, mode]);
+    function lookupEvents(reverse: boolean) {
+        if (!managed || flags.dictionary === false) return {};
+        const select = (el: HTMLTextAreaElement) =>
+            setSelectedWord(pick(el.value, el.selectionStart, el.selectionEnd, reverse));
+        return {
+            onClick: (e: React.MouseEvent<HTMLTextAreaElement>) => select(e.currentTarget)
+        };
+    }
 
     useEffect(() => {
         if (autoEnabled && mode === 0 && query.trim() && query === delayedQuery)
@@ -482,6 +494,7 @@ const Page: NextPage<Props> = (props) => {
                 <Stack direction={["column", null, "row"]} w="full" display={mode === 0 ? "flex" : "none"}>
                     <TranslationArea
                         id="query"
+                        {...lookupEvents(false)}
                         countLimit={props.type === ResponseType.HOME && props.local && Number.isFinite(textLimit(engine)) ? textLimit(engine) : undefined}
                         aria-label={t("Translation query")}
                         placeholder={t("Text")}
@@ -528,6 +541,7 @@ const Page: NextPage<Props> = (props) => {
                     </Stack>
                     <TranslationArea
                         id="translation"
+                        {...lookupEvents(true)}
                         aria-label={t("Translation result")}
                         placeholder={t("Translation")}
                         value={translation ?? ""}
@@ -558,7 +572,10 @@ const Page: NextPage<Props> = (props) => {
                         target={index === 1 ? documentLanguages.target : target} />
                 </div>)}
                 {mode === 0 && message && <Text role="alert">{translateError(message)}</Text>}
-                {mode === 0 && fullTarget(target) && flags.dictionary !== false && details && <DictionaryDetails info={details} />}
+                {mode === 0 && fullTarget(target) && flags.dictionary !== false && (managed ?
+                    <LexicalPanel source={source === "auto" ? detectedSource || "auto" : source} target={target}
+                        query={query} translation={translation || ""} speech={!!localSpeech} selection={selectedWord} /> :
+                    details && <DictionaryDetails info={details} />)}
             </VStack>
         </>
     );

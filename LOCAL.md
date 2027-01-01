@@ -228,6 +228,12 @@ le rechargement du moteur puis actualiser la page après une minute. La liste
 statique peut demander une deuxième actualisation. Le dictionnaire seul ne
 donne pas la capacité de traduire une langue.
 
+## Dictionnaire au clic
+
+Dans « Traduire le texte », cliquez sur un mot du texte ou de sa traduction. Une seule fiche apparaît sous les deux panneaux. Le sens de recherche suit le panneau choisi. La consultation utilise les dictionnaires locaux Wiktionary extraits par Kaikki et ne déclenche aucune nouvelle traduction. La couverture dépend des entrées disponibles.
+
+Pour bénéficier des formes fléchies et des traductions inverses sur une installation existante, réinstallez les dictionnaires des deux langues dans Paramètres → Dictionnaires. Les anciens index restent lisibles. Le démarrage ne télécharge rien.
+
 ## Prononciation locale avec Piper
 
 Pour préinstaller des voix, monter un dossier sous /models/piper et y déposer les fichiers .onnx et .onnx.json de chaque voix, en conservant leur nom.
