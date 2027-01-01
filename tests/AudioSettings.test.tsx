@@ -14,7 +14,7 @@ it("shows every permitted CPU count and saves the chosen value", async () => {
     }));
     global.fetch = api as unknown as typeof fetch;
     render(<Performance password="test" />);
-    const cpu = await screen.findByRole("combobox", { name: /CPU/ });
+    const cpu = await screen.findByRole("combobox", { name: /Cœurs du processeur/ });
     expect(cpu.querySelectorAll("option")).toHaveLength(12);
     await user.selectOptions(cpu, "10");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
