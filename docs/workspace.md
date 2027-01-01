@@ -14,3 +14,8 @@ Sous Linux, `bash scripts/compose-auto.sh` sélectionne une configuration compat
 ## Whisper et Intel
 
 Conserver les poids CTranslate2 de secours. Turbo utilise `OpenVINO/whisper-large-v3-turbo-int8-ov` dans `share/openvino-turbo`. La sélection est locale, sans téléchargement automatique. Le premier chargement GPU peut être plus lent.
+## Dictionnaire au clic
+
+Dans « Traduire le texte », cliquez sur un mot du texte ou de sa traduction. Une seule fiche apparaît sous les deux panneaux. Le sens de recherche suit le panneau choisi. La consultation utilise les dictionnaires locaux Wiktionary extraits par Kaikki et ne déclenche aucune nouvelle traduction. La couverture dépend des entrées disponibles.
+
+Pour bénéficier des formes fléchies et des traductions inverses sur une installation existante, réinstallez les dictionnaires des deux langues dans Paramètres → Dictionnaires. Les anciens index restent lisibles. Le démarrage ne télécharge rien.
