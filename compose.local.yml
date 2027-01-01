@@ -4,8 +4,6 @@ services:
     image: lingva-dev:local
     build:
       context: .
-      args:
-        WITH_QWEN_TTS: "1"
     restart: unless-stopped
     environment:
       LINGVA_TRANSLATION_PROVIDER: "${LINGVA_TRANSLATION_PROVIDER:-google-scraper}"

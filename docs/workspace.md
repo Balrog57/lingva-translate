@@ -13,4 +13,4 @@ Sous Linux, `bash scripts/compose-auto.sh` sélectionne une configuration compat
 
 ## Whisper et Intel
 
-Pour chaque modèle souhaité, conserver les poids CTranslate2 de secours et installer les fichiers OpenVINO INT8 correspondants dans le volume. Tiny, Base et Small utilisent les dépôts `OpenVINO/whisper-<nom>-int8-ov` et les dossiers `share/openvino-<nom>` (nom en minuscules). Turbo utilise `OpenVINO/whisper-large-v3-turbo-int8-ov` dans `share/openvino-turbo`. La sélection est locale, sans téléchargement automatique. Le premier chargement GPU peut être plus lent.
+Conserver les poids CTranslate2 de secours. Turbo utilise `OpenVINO/whisper-large-v3-turbo-int8-ov` dans `share/openvino-turbo`. La sélection est locale, sans téléchargement automatique. Le premier chargement GPU peut être plus lent.
