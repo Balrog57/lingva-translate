@@ -365,6 +365,8 @@
   "help.save": "Apply these settings to all users.",
   "help.refresh": "Refresh the displayed information.",
   "help.gpu": "Local engines use a compatible GPU through OpenVINO, CUDA or ROCm. They use the CPU if no compatible GPU is available or this option is off.",
+  "help.audioSize": "Maximum size per audio file, from 1 to 200 MiB.",
+  "help.audioMinutes": "Maximum duration per recording, from 1 to 120 minutes.",
   "help.limit": "Maximum size of each imported file, from 1 to 200 MiB.",
   "help.argos": "CPU threads used for translation with Argos.",
   "help.split": "Threads used to split text into sentences.",
