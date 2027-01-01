@@ -4,7 +4,7 @@ import { switches } from "./featureSettings";
 import { googleTranslation } from "./googleLegacy";
 
 function primary() {
-    return process.env.LINGVA_DEFAULT_ENGINE || process.env.LINGVA_TRANSLATION_PROVIDER || "google-scraper";
+    return process.env.LINGVA_DEFAULT_ENGINE || "libretranslate";
 }
 
 // Compatibility routes have no engine selector. Never switch providers on error.

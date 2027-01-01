@@ -13,6 +13,8 @@ module.exports = withPWA({
     } : {}),
     env: {
         LT_CHAR_LIMIT: process.env.LT_CHAR_LIMIT || "-1",
+        LINGVA_AUDIO_MINUTES: process.env.LINGVA_AUDIO_MINUTES || "5",
+        LINGVA_AUDIO_MIB: process.env.LINGVA_AUDIO_MIB || process.env.LINGVA_DOCUMENT_MIB || "20",
         LINGVA_DOCUMENT_MIB: process.env.LINGVA_DOCUMENT_MIB || "20"
     },
     ...(process.env.LINGVA_BUILD_CPUS ? { experimental: { cpus: Number(process.env.LINGVA_BUILD_CPUS) } } : {}),

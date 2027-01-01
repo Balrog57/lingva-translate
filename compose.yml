@@ -3,6 +3,8 @@ services:
     container_name: lingva
     image: lingva-dev:local
     build:
+      args:
+        WITH_QWEN_TTS: "${WITH_QWEN_TTS:-1}"
       context: .
       target: standard
     restart: unless-stopped

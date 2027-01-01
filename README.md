@@ -10,7 +10,7 @@ Free and open-source translation web application with configurable translation e
 
 ## Features
 
-This branch builds its own image with Docker Compose. Google Scraper is the default.
+This branch builds its own image with Docker Compose. Local engines take priority. Select Google Scraper explicitly for online translation. See [local setup](LOCAL.md) for TinyASR, Whisper, Piper, Qwen3-TTS and the single document and EPUB picker.
 Set a private `LINGVA_ADMIN_TOKEN` to install resources from settings. The server
 tab shows storage by category, including OpenVINO weights under Whisper.
 Transfer estimates cover the download only. Indexing and installation are separate phases.
@@ -33,11 +33,11 @@ The public Docker image is available from [GitHub Container Registry](https://gi
 | --- | --- | --- |
 | LibreTranslate | `libretranslate` | Local Argos models; manual installation in settings. No per-request API charges. |
 | Google Cloud Translation Basic | `google-cloud` | Internet connection and Google Cloud API key; [pricing and quotas](https://cloud.google.com/translate/pricing) apply. No local translation models. |
-| Google scraper (Docker default) | `google-scraper` | Internet connection; the anonymous Google service can return HTTP 429 or CAPTCHA pages. |
+| Google scraper (manual selection) | `google-scraper` | Internet connection; the anonymous Google service can return HTTP 429 or CAPTCHA pages. |
 
 The translation provider is selected with `LINGVA_TRANSLATION_PROVIDER`. Each request uses the selected engine. Audio and dictionary modes can be chosen independently. The local translation, audio and dictionary modes process queries on the server once their required data is installed. The remote modes send the relevant query to their respective services.
 
-### Docker Compose — Google scraper and optional local resources
+### Docker Compose — Local translation and optional Google scraper
 
 Use the supplied `compose.yml` in this checkout, or save this example as `compose.yaml`. Set a private `LINGVA_ADMIN_TOKEN` of at least 24 random characters in your environment to manage resources. Replace `lingva.example.com` with your instance's actual domain.
 

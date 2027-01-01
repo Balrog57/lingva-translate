@@ -205,23 +205,18 @@ it("shows alert correctly on error", async () => {
     expect(alert).toHaveTextContent(errorMsg);
 });
 
-it("isolates EPUB import and book settings from ordinary files", async () => {
+it("routes one file through a common document and EPUB picker", async () => {
     const user = userEvent.setup();
     render(<Page type={ResponseType.HOME} />);
-    const files = screen.getByRole("button", { name: "Traduire des fichiers" });
-    const books = screen.getByRole("button", { name: "Traduire un livre" });
-    await user.click(files);
-    expect(screen.getByLabelText("Fichier texte")).toHaveAttribute("accept", ".txt,.srt,.vtt,.docx");
-    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
-    await user.click(books);
-    expect(screen.getByLabelText("Livre EPUB")).toHaveAttribute("accept", ".epub");
-    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
-    const size = screen.getByLabelText("Taille maximale des passages");
-    await user.selectOptions(size, "600");
-    await user.click(files);
-    expect(size).not.toBeVisible();
-    await user.click(books);
-    expect(size).toHaveValue("600");
+    await user.click(screen.getByRole("button", { name: "Traduire des fichiers" }));
+    const picker = screen.getByLabelText("Fichier texte");
+    expect(picker).toHaveAttribute("accept", ".txt,.srt,.vtt,.docx,.epub");
+    expect(picker).not.toHaveAttribute("multiple");
+    expect(screen.queryByText("Traduire un livre")).toBeNull();
+    await user.upload(picker, new File(["invalid"], "test.epub"));
+    expect(await screen.findByLabelText("Taille maximale des passages")).toBeVisible();
+    await user.click(await screen.findByText("Fermer le document et effacer la traduction"));
+    await waitFor(() => expect(screen.getByLabelText("Fichier texte")).toBeInTheDocument());
 });
 
 it("offers Google only in the engine selector and waits for explicit translation", async () => {
@@ -279,7 +274,7 @@ it("keeps all five configured engines independently selectable for text, documen
         } as any} />);
         await screen.findByText("Google Traduction · en ligne");
         const select = screen.getByRole("combobox", { name: "Moteur" });
-        const tabs = ["Traduire le texte", "Traduire des fichiers", "Traduire un livre"];
+        const tabs = ["Traduire le texte", "Traduire des fichiers"];
         const choices = ["ollama", "custom", "lmstudio"];
         for (const [i, name] of tabs.entries()) {
             await user.click(screen.getByRole("button", { name }));
@@ -346,7 +341,7 @@ it("offers the voice model, one translation engine and separate audio import wit
     } finally { global.fetch = previous; }
 });
 
-it("filters all modes and automatically selects the only enabled engine without sending text", async () => {
+it("filters all modes and requires explicit selection of Google without sending text", async () => {
     const previous = global.fetch;
     const user = userEvent.setup();
     let options = { libretranslate: false, audio: false, books: true, files: true, speech: false, history: true, recovery: true };
@@ -358,20 +353,22 @@ it("filters all modes and automatically selects the only enabled engine without 
     try {
         render(<Page type={ResponseType.HOME} local speech />);
         const select = await screen.findByRole("combobox", { name: "Moteur" });
-        await waitFor(() => expect(select).toHaveValue("google-scraper"));
+        await screen.findByText(/Aucun moteur local disponible/);
+        expect(select).toHaveValue("");
+        await user.selectOptions(select, "google-scraper");
         expect(select.querySelectorAll("option")).toHaveLength(1);
         expect(screen.queryByText("Transcrire l’audio")).toBeNull();
         expect(screen.queryByText("Historique temporaire")).toBeNull();
         expect(screen.queryByLabelText(/écouter la prononciation/i)).toBeNull();
         await waitFor(() => expect(screen.getByLabelText(/traduction automatique/i)).toHaveAttribute("aria-pressed", "true"));
-        for (const name of ["Traduire des fichiers", "Traduire un livre"]) {
+        for (const name of ["Traduire des fichiers"]) {
             await user.click(screen.getByRole("button", { name }));
             expect(select).toHaveValue("google-scraper");
             expect(select.querySelectorAll("option")).toHaveLength(1);
         }
         options = { ...options, books: false, files: false };
         act(() => { window.dispatchEvent(new Event("lingva-engines")); });
-        await waitFor(() => expect(screen.queryByText("Traduire un livre")).toBeNull());
+        await waitFor(() => expect(screen.queryByText("Traduire des fichiers")).toBeNull());
         expect(screen.queryByText("Traduire des fichiers")).toBeNull();
         expect(screen.getByLabelText("Texte à traduire")).toBeVisible();
         expect(fetchMock).not.toHaveBeenCalledWith("/api/text", expect.anything());

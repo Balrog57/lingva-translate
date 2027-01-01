@@ -93,3 +93,11 @@ it("uses the same RPC for compatibility routes when Argos is also installed", as
     await expect(defaultTranslation("en", "fr", "Hello")).rejects.toThrow();
     expect(transport).toHaveBeenCalledTimes(1);
 });
+
+it("does not pass compatibility queries to Google implicitly", async () => {
+    delete process.env.LINGVA_DEFAULT_ENGINE;
+    process.env.LINGVA_TRANSLATION_PROVIDER = "google-scraper";
+    const { defaultTranslation } = await import("../utils/defaultTranslation");
+    await expect(defaultTranslation("fr", "en", "Texte privé")).rejects.toThrow();
+    expect(transport).not.toHaveBeenCalled();
+});

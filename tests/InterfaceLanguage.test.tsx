@@ -26,7 +26,7 @@ it("changes interface language independently from the text and language pair", (
         expect(localStorageSetMock).toHaveBeenCalledWith("lingva.ui.language", id);
         expect(text).toHaveValue("Bonjour 東京");
         expect([source.value, target.value]).toEqual(pair);
-        expect(screen.getByText(catalogs[id]["Traduire un livre"])).toBeVisible();
+        expect(screen.getByText(catalogs[id]["Traduire des fichiers"])).toBeVisible();
     }
 });
 

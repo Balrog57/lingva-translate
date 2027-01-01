@@ -47,7 +47,7 @@ environment when using Docker. The test service uses English and French.
 ## Outside Docker
 
 Google works with no model or key. To select LibreTranslate instead,
-use LINGVA_TRANSLATION_PROVIDER=google-scraper and a trusted self-hosted
+use LINGVA_TRANSLATION_PROVIDER=libretranslate and a trusted self-hosted
 LINGVA_LIBRETRANSLATE_URL (defaults to http://127.0.0.1:5000).
 Set LINGVA_DICTIONARY_MODE=local or off and LINGVA_AUDIO_MODE=local.
 Use Python 3.11 with faster-whisper==1.2.1, LINGVA_WHISPER_PYTHON pointing
@@ -60,13 +60,11 @@ Use yarn test --runInBand for unit tests.
 
 - In the local configuration, translations entered on the home page use
   POST /api/text, including dictionary and speech output. The original URL
-  routes and GET REST API still put the query in the URL. Outside Docker the
-  original provider defaults to Google unless explicitly configured.
+  routes and GET REST API still put the query in the URL. Compatibility routes require a configured local provider by default.
 - The browser reads TXT, SRT and WebVTT as UTF-8,
   preserving unedited line breaks, timing, tags and cue identifiers. DOCX
   processing covers standard Word text runs in body, tables, headers, footers
-  and notes. Runs are translated independently, so split phrases can lose
-  context. The preview is plain text. Media remain embedded and unchanged.
+  and notes. Adjacent styled runs share context. Review flagged style positions after export. The preview is plain text. Media remain embedded and unchanged.
   Protected, signed or macro-enabled documents are outside this scope.
   Archive limits are 1,500 entries and 40 MB uncompressed.
 - In Settings → Server, the character limit sets both the bundled LibreTranslate
@@ -74,7 +72,7 @@ Use yarn test --runInBand for unit tests.
   no character cap, matching upstream. Positive values are counted in UTF-16
   units by Lingva. The local POST endpoints still accept at most 1 MiB of
   JSON. Document passages use at most 170000 units to allow for JSON escaping.
-  The file limit applies to documents, audio and EPUB (default 20 MiB, range 1–200). Large files can exhaust browser
+  Documents and EPUB share a size limit. Audio has its own limit (default 20 MiB, range 1–200). Large files can exhaust browser
   memory and long requests may time out. Google and LLM adapters retain
   their 600 and 1200 unit passage budgets without a total character cap.
 - The local text UI checks the encoded JSON size before POST. The document
@@ -89,8 +87,7 @@ Use yarn test --runInBand for unit tests.
   The client aborts after 130 seconds per translation request. Choose an explicit source
   language for very short segments.
 - POST /api/transcribe accepts raw application/octet-stream WAV, MP3, FLAC,
-  M4A or OGG with one audio track, up to 5 minutes. All uploads are limited
-  to 20 MiB. Whisper detects the language. Select the destination language.
+  M4A or OGG with one audio track, up to 5 minutes and 20 MiB by default. Change LINGVA_AUDIO_MINUTES (1–120) and LINGVA_AUDIO_MIB (1–200) in Server settings. Whisper and TinyASR detect speech language. Select the destination language.
   Translation and destination speech generation start automatically by default. Export TXT, MP3 or WAV. Each process runs
   one local recognition model and admits two waiting recordings. The worker
   exits after 90 seconds of inactivity by default.
@@ -119,12 +116,12 @@ CTranslate2 model subdirectories base, small and turbo belong under
 LINGVA_WHISPER_MODELS (../models for Compose). Copy each complete model
 including its own tokenizer and vocabulary. Turbo requires the model-specific
 preprocessor_config.json with feature_size 128. Check GET /api/dictation.
-POST /api/transcribe supports model=tiny|base|small|turbo and language=auto|fr|en.
+POST /api/transcribe supports model=tiny|base|small|turbo|tinyasr and language=auto|fr|en|de|it|es|pt|ja|ko|zh. Request progress=1 for newline-delimited progress updates on long audio. Short recordings return JSON.
 New microphone recordings use WebM/Opus, Ogg/Opus or MP4 depending on browser.
 
 ## EPUB translation
 
-Choose Translate a book (Traduire un livre) and select an unencrypted
+Choose Translate files (Traduire des fichiers) and select an unencrypted
 EPUB 2 or EPUB 3 book. Choose the source and target languages and use
 Traduire. Automatic mode uses the package language for English and French.
 When metadata is inaccurate, select the source manually. The source remains
@@ -160,37 +157,38 @@ This compares literal tags in edited publication documents, verifies ZIP
 integrity, and checks all other entries byte for byte. Run EPUBCheck on both
 books separately to distinguish pre-existing errors from export regressions.
 
-## Google Traduction par défaut
+## Import unique et moteurs locaux
 
-Une installation neuve démarre sans modèle Argos ni dictionnaire. Le serveur
-utilise le RPC MkEWBc de Google Traduction, sans clé Google Cloud. Une requête
-POST fournit la traduction et les informations linguistiques disponibles.
-Google reçoit le texte en ligne sans confirmation. Les URL publiques de
-traduction, REST et GraphQL utilisent directement le moteur par défaut. Ne pas
-y placer de texte confidentiel. Le mode sans téléchargement contrôle uniquement
-l’installation des ressources.
+Dans **Traduire des fichiers**, sélectionner un seul document. Lingva ouvre le lecteur adapté à son extension. Les réglages de chapitre et de contexte apparaissent pour un EPUB. Fermer le livre pour changer de fichier. Cliquer sur **Traduire** pour lancer le traitement. Un seul fichier est actif, même si sa traduction nécessite plusieurs passages.
+
+Dans **Whisper / TinyASR**, installer uniquement les groupes de langues TinyASR nécessaires parmi les neuf langues de l’interface. Les fichiers communs sont réutilisés. La détection automatique est limitée aux langues installées. Les poids INT4, le détecteur de langue et le détecteur de voix sont vérifiés par taille et SHA-256. Le modèle actif est chargé à la demande. Hors Docker, compiler la bibliothèque avec scripts/build-tinyasr.py dans un dossier de travail vide puis cargo build --offline --release --features c-api. Définir LINGVA_TINYASR_LIB et LINGVA_TINYASR_MODELS. Le décodage utilise le même environnement Python que Whisper. Le choix du modèle est conservé dans le navigateur. Maintenir Ctrl + Maj + Espace pour dicter. Les exports SRT et VTT reprennent la transcription originale. OpenVINO fournit des plages de parole, les autres moteurs des mots horodatés.
+
+**Piper / Qwen3-TTS** permet de choisir une voix et de la préécouter. Le fichier compose.yml inclut les bibliothèques Qwen pour CPU. WITH_QWEN_TTS=0 lors de la construction permet de les omettre. Les poids CustomVoice 0.6B (~2,33 Gio) se téléchargent séparément dans les paramètres protégés et restent dans le volume. Hors Docker, définir LINGVA_QWEN_PYTHON et LINGVA_QWEN_MODEL avec le chemin absolu de Python et le dossier du modèle. La synthèse fonctionne sans Internet après installation. Un processus est libéré après 90 secondes d’inactivité. La première lecture nécessite le chargement du modèle.
+
+## Google Traduction sur sélection explicite
+
+La page principale laisse le choix du moteur si aucun moteur local n’est disponible. Sélectionner Google Scraper autorise l’envoi des passages à traduire sans confirmation supplémentaire. Les routes de compatibilité sans sélecteur utilisent LibreTranslate par défaut. Réserver LINGVA_COMPAT_ENGINE=google-scraper aux déploiements qui autorisent explicitement les appels distants de ces routes. Le choix d’un serveur Ollama, LM Studio ou compatible OpenAI lui transmet le texte et, le cas échéant, le contexte. Vérifier son adresse.
 
 Pour installer LibreTranslate, choisir les directions voulues dans les paramètres,
 puis redémarrer Lingva après la première installation ou la dernière suppression.
 Les modèles déjà présents sont réutilisés. Les ressources se téléchargent uniquement à la demande dans les paramètres protégés.
 Un serveur LibreTranslate existant peut être indiqué avec LINGVA_LIBRETRANSLATE_URL.
-Pour le choisir par défaut, définir LINGVA_TRANSLATION_PROVIDER=google-scraper.
+Pour une installation hors Docker, utiliser LINGVA_TRANSLATION_PROVIDER=libretranslate.
 Pour désactiver Google, utiliser le sélecteur des moteurs dans les paramètres ou,
 sur une nouvelle installation, LINGVA_ENABLE_GOOGLE_SCRAPER=0.
 
 Pour un fichier ou un livre, seuls les passages à traduire sont envoyés.
-Pour la voix, Whisper reste local et seule la transcription peut être envoyée.
+Pour la voix, Whisper ou TinyASR reste local et seule la transcription peut être envoyée.
 L’éclair commande la traduction automatique du texte et des transcriptions.
-Sélectionner un fichier audio puis cliquer sur Transcrire pour lancer Whisper.
+Sélectionner un fichier audio puis cliquer sur Transcrire pour lancer le moteur choisi.
 Pour les documents et les livres, cliquer sur Traduire. Google peut refuser les
 requêtes anonymes, notamment avec les codes 403 ou 429. Aucun moteur de secours
 n’est appelé. Une clé Google Cloud n’est pas utilisée pour ce mode.
 
 ## Moteurs de traduction et langues
 
-Google Traduction est le moteur par défaut. Le choix du moteur vaut pour le texte,
-les documents, les EPUB et la traduction après transcription. Whisper assure
-toujours la reconnaissance vocale. Les traductions LLM utilisent les langues
+LibreTranslate puis NLLB sont proposés en priorité. Le choix du moteur vaut pour le texte,
+les documents, les EPUB et la traduction après transcription. Whisper et TinyASR assurent la reconnaissance vocale sur le serveur. Les traductions LLM utilisent les langues
 proposées par l’instance Lingva. Aucun basculement automatique vers Internet.
 
 Dans Paramètres → Traduction, saisir une adresse accessible depuis le conteneur,
@@ -200,7 +198,7 @@ terminée par /v1 pour LM Studio et les API compatibles OpenAI.
 Un serveur personnalisé reçoit le texte et le contexte. Choisir un hôte de confiance.
 La roue dentée à gauche du thème ouvre les paramètres. Après déverrouillage, les réglages de traduction remplacent les valeurs de déploiement pour tous les utilisateurs. Les profils et clés sont écrits dans le volume privé, dans engines.json (permissions 0600). Une nouvelle adresse ne reprend pas la clé précédente. « Réglages du déploiement » supprime la surcharge. Ne pas exposer le service sur Internet.
 
-Dans « Traduire un livre », ouvrir un EPUB puis « Découpage du livre par section ».
+Dans « Traduire des fichiers », ouvrir un EPUB puis « Découpage du livre par section ».
 Les passages suivent les documents du livre dans leur ordre de lecture. Les paragraphes
 courts sont regroupés pour les modèles de langue. Le budget par défaut est de
 450 jetons cl100k_base, avec des options à 300 et 800 jetons ou 600, 900 et 1 200
@@ -298,7 +296,7 @@ disponible. Si aucun moteur local n’est actif, choisir explicitement un moteur
 externe. Les réglages de démarrage ont leur propre bouton de redémarrage.
 
 Les téléchargements Whisper et Piper sont vérifiés par taille et SHA-256.
-Le volume persistant contient share/lingva-whisper/{tiny,base,small,turbo}
+Le volume persistant contient share/lingva-whisper/{tiny,base,small,turbo,tinyasr}
 et share/lingva-voices. Pour migrer des modèles montés en lecture seule,
 copier chaque modèle dans son répertoire, donner les droits à 1032:1032,
 puis retirer les anciens montages de modèles. Garder les originaux en sauvegarde.

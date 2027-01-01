@@ -10,7 +10,7 @@ import { textLimit, requestTooLarge, requestSizeError, REQUEST_BYTES } from "@ut
 
 import { Button, Wrap, Text, Select, FormLabel } from "@chakra-ui/react";
 import Help from "../components/Help";
-import { FaRegFileAlt, FaMicrophone, FaBookOpen } from "react-icons/fa";
+import { FaRegFileAlt, FaMicrophone } from "react-icons/fa";
 
 import { useRef, useState, useCallback, useEffect, useReducer } from "react";
 import { GetStaticPaths, GetStaticProps, NextPage } from "next";
@@ -42,7 +42,6 @@ import { extractSlug } from "@utils/slug";
 import langReducer, { Actions, initialState, State } from "@utils/reducer";
 import { localGetItem, localSetItem } from "@utils/storage";
 
-const BookTranslation = dynamic(() => import("@components/BookTranslation"), { ssr: false });
 const LocalDocument = dynamic(() => import("@components/LocalDocument"), { ssr: false });
 import AutoTranslateButton, { useAutomaticTranslation } from "@components/AutoTranslateButton";
 
@@ -93,7 +92,7 @@ const Page: NextPage<Props> = (props) => {
     ] = useReducer(langReducer, initialState);
 
     const [manualExternal, setManualExternal] = useState(false);
-    const [engine, setEngine] = useState(props.type === ResponseType.HOME ? props.defaultEngine ?? "libretranslate" : "libretranslate");
+    const [engine, setEngine] = useState(props.type === ResponseType.HOME ? props.defaultEngine === "google-scraper" || props.defaultEngine === "google-cloud" ? "libretranslate" : props.defaultEngine ?? "libretranslate" : "libretranslate");
     const [revisions, setRevisions] = useState<Record<string, number>>({});
     const [flags, setFlags] = useState<Record<string, boolean>>({});
     const [catalogFailed, setCatalogFailed] = useState(false);
@@ -120,7 +119,7 @@ const Page: NextPage<Props> = (props) => {
                 previous = signature;
                 whisper = voice;
                 setFlags(options);
-                setMode(current => options[["", "files", "audio", "books"][current]] === false ? 0 : current);
+                setMode(current => (current === 1 ? options.files === false && options.books === false : current === 2 && options.audio === false) ? 0 : current);
                 setModels(available);
                 setCatalogReady(true);
                 setCatalogFailed(false);
@@ -146,26 +145,21 @@ const Page: NextPage<Props> = (props) => {
     useEffect(() => {
         if (window.location.hash === "#dictation") setMode(2);
     }, []);
-    const [bookEngine, setBookEngine] = useState<string>();
-    const [bookLanguages, bookDispatch] = useReducer(langReducer, initialState);
     const [documentEngine, setDocumentEngine] = useState<string>();
     const [documentLanguages, documentDispatch] = useReducer(langReducer, initialState);
-    const reading = mode === 3;
-    const fileMode = reading || mode === 1;
-    const fileLanguages = reading ? bookLanguages : documentLanguages;
-    const fileDispatch = reading ? bookDispatch : documentDispatch;
-    const selectedEngine = (reading ? bookEngine : mode === 1 ? documentEngine : engine) ?? engine;
+    const fileMode = mode === 1;
+    const fileLanguages = documentLanguages;
+    const fileDispatch = documentDispatch;
+    const selectedEngine = (mode === 1 ? documentEngine : engine) ?? engine;
     const fallback = (flags.libretranslate !== false ? "libretranslate" :
         nllbVersions.find(v => models[v.engine])?.engine) ||
-        (models["google-scraper"] ? "google-scraper" : Object.keys(models)[0] || "");
+        "";
     const activeEngine = catalogReady && (flags[selectedEngine] === false ||
         (selectedEngine !== "libretranslate" && !models[selectedEngine])) ? fallback : selectedEngine;
     function openMode(index: number) {
-        if ((index === 3 && bookEngine === undefined) || (index === 1 && documentEngine === undefined)) {
-            const setInitialEngine = index === 3 ? setBookEngine : setDocumentEngine;
-            const init = index === 3 ? bookDispatch : documentDispatch;
-            setInitialEngine(engine);
-            init({ type: Actions.SET_ALL, payload: { state: { ...initialState, source, target, isLoading: false } } });
+        if (index === 1 && documentEngine === undefined) {
+            setDocumentEngine(engine);
+            documentDispatch({ type: Actions.SET_ALL, payload: { state: { ...initialState, source, target, isLoading: false } } });
         }
         setMode(index);
     }
@@ -200,13 +194,11 @@ const Page: NextPage<Props> = (props) => {
             dispatch({ type: Actions.SET_FIELD, payload: { key: "translation", value: "" } });
         }
         if (missing(documentEngine)) setDocumentEngine(fallback);
-        if (missing(bookEngine)) setBookEngine(fallback);
         if (!fallback) return;
         const supported = languagesFor(fallback);
         const pairs = [
             [engine, { source, target }, dispatch],
             [documentEngine, documentLanguages, documentDispatch],
-            [bookEngine, bookLanguages, bookDispatch]
         ] as const;
         for (const [id, pair, send] of pairs) {
             if (!missing(id)) continue;
@@ -214,7 +206,7 @@ const Page: NextPage<Props> = (props) => {
             if (!supported.target[pair.target]) send({ type: Actions.SET_TARGET,
                 payload: { code: Object.keys(supported.target)[0] as LangCode<"target"> } });
         }
-    }, [catalogReady, fallback, flags, models, engine, source, target, documentEngine, bookEngine, documentLanguages, bookLanguages, availableLanguages]);
+    }, [catalogReady, fallback, flags, models, engine, source, target, documentEngine, documentLanguages, availableLanguages]);
 
     const setField = useCallback(<T extends keyof State,>(key: T, value: State[T]) => (
         dispatch({ type: Actions.SET_FIELD, payload: { key, value }})
@@ -249,7 +241,6 @@ const Page: NextPage<Props> = (props) => {
                 .find(code => code !== nextSource && code in supported.target);
             if (fallback) send({ type: Actions.SET_FIELD, payload: { key: "target", value: fallback } });
         }
-        if (reading) return setBookEngine(next);
         if (mode === 1) return setDocumentEngine(next);
         setManualExternal(false);
         setEngine(next);
@@ -425,6 +416,7 @@ const Page: NextPage<Props> = (props) => {
     if (managed && flags.libretranslate === false && !Object.keys(models).length)
         return <><CustomHead home /><Text role="status">{t("Aucun moteur disponible.")}</Text></>;
     const engineOptions = <>
+        {!activeEngine && <option value="" disabled>{t("Choisir un moteur")}</option>}
         {flags.libretranslate !== false && <option value="libretranslate">{t("LibreTranslate · local")}</option>}
         {nllbVersions.filter(v => models[v.engine]).map(v =>
             <option key={v.engine} value={v.engine}>{v.name} · {t("local")}</option>)}
@@ -441,10 +433,10 @@ const Page: NextPage<Props> = (props) => {
 
             <VStack px={[4, 8, 24, 40]} w="full">
                 <Wrap justify="center" spacing={3}>
-                    {["Traduire le texte", "Traduire des fichiers", "Transcrire l’audio", "Traduire un livre"].map((label, index) =>
-                        flags[["", "files", "audio", "books"][index]] !== false && <Button key={label} aria-pressed={mode === index} minW={["12rem", "auto"]} variant={mode === index ? "solid" : "outline"}
+                    {["Traduire le texte", "Traduire des fichiers", "Transcrire l’audio"].map((label, index) =>
+                        (index === 0 || (index === 1 ? flags.files !== false || flags.books !== false : flags.audio !== false)) && <Button key={label} aria-pressed={mode === index} minW={["12rem", "auto"]} variant={mode === index ? "solid" : "outline"}
                             colorScheme={mode === index ? "lingva" : "gray"}
-                            leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />, <FaMicrophone key="audio" />, <FaBookOpen key="book" />][index]}
+                            leftIcon={[<HiTranslate key="text" />, <FaRegFileAlt key="file" />, <FaMicrophone key="audio" />][index]}
                             onClick={() => openMode(index)}>{t(label)}</Button>)}
                 </Wrap>
                 {props.type === ResponseType.HOME && props.local && mode !== 2 && <Wrap justify="center" align="center">
@@ -454,8 +446,9 @@ const Page: NextPage<Props> = (props) => {
                         {engineOptions}
                     </select></label>
                 </Wrap>}
+                {catalogReady && !activeEngine && <Text role="status">{t("Aucun moteur local disponible. Choisissez un moteur de traduction.")}</Text>}
                 {google && <Text fontSize="sm" textAlign="center">
-                    {t(["google.text", "google.files", "google.audio", "google.books"][mode])}
+                    {t(["google.text", "google.files", "google.audio"][mode])}
                 </Text>}
                 {mode !== 2 && <HStack px={[1, null, 3, 4]} w="full">
                     <LangSelect
@@ -548,8 +541,9 @@ const Page: NextPage<Props> = (props) => {
                         pronunciation={fullTarget(target) ? pronunciation.translation : undefined}
                     />
                 </Stack>
-                {[1, 2].map(index => (mode === index || !!(opened & (1 << index))) && flags[index === 1 ? "files" : "audio"] !== false && <div key={index} hidden={mode !== index} style={{ width: "100%" }}>
-                    <LocalDocument model={models[index === 1 ? documentEngine ?? engine : engine]} automatic={!manualExternal && flags.automatic !== false} speechEnabled={flags.speech !== false} revision={revisions[index === 1 ? documentEngine ?? engine : engine]}
+                {[1, 2].map(index => (mode === index || !!(opened & (1 << index))) && (index === 1 ? flags.files !== false || flags.books !== false : flags.audio !== false) && <div key={index} hidden={mode !== index} style={{ width: "100%" }}>
+                    <LocalDocument books={flags.books !== false} files={flags.files !== false}
+                        sources={languagesFor(documentEngine ?? engine).source} model={models[index === 1 ? documentEngine ?? engine : engine]} automatic={!manualExternal && flags.automatic !== false} speechEnabled={flags.speech !== false} revision={revisions[index === 1 ? documentEngine ?? engine : engine]}
                         engineControl={index === 2 && mode === 2 && props.type === ResponseType.HOME && props.local && <div>
                             <Help label="Moteur"><FormLabel htmlFor="voice-engine" m={0} fontSize="sm">{t("Moteur")}</FormLabel></Help>
                             <Select id="voice-engine" mt={1} value={activeEngine} isDisabled={isLoading}
@@ -563,10 +557,6 @@ const Page: NextPage<Props> = (props) => {
                         source={index === 1 ? documentLanguages.source : "auto"}
                         target={index === 1 ? documentLanguages.target : target} />
                 </div>)}
-                {(reading || !!(opened & 8)) && flags.books !== false && bookEngine !== undefined && <div hidden={!reading} style={{ width: "100%" }}>
-                    <BookTranslation sources={languagesFor(bookEngine).source} engine={bookEngine} revision={revisions[bookEngine]}
-                        source={bookLanguages.source} target={bookLanguages.target} />
-                </div>}
                 {mode === 0 && message && <Text role="alert">{translateError(message)}</Text>}
                 {mode === 0 && fullTarget(target) && flags.dictionary !== false && details && <DictionaryDetails info={details} />}
             </VStack>
