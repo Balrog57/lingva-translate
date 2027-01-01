@@ -30,12 +30,6 @@ RUN if [ "$WITH_OPENVINO" = "1" ]; then \
 RUN if [ "$WITH_PIPER" = "1" ]; then /app/venv/bin/python -m pip install --no-cache-dir --target=/opt/piper-languages --only-binary=:all: pyopenjtalk-plus==0.4.1.post11 "numpy==1.26.4" pypinyin==0.55.0 unicode-rbnf sentence-stream jamo==0.4.1; fi
 COPY --from=tinyasr /build/target/release/libtinyasr.so /usr/local/lib/
 COPY --from=tinyasr /build/LICENSE /usr/local/share/doc/tinyasr/LICENSE
-ARG WITH_QWEN_TTS=0
-RUN if [ "$WITH_QWEN_TTS" = "1" ]; then \
-    apt-get update && apt-get install -y --no-install-recommends sox libsndfile1 && rm -rf /var/lib/apt/lists/* && \
-    python3 -m venv /opt/qwen && /opt/qwen/bin/pip install --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && \
-    /opt/qwen/bin/pip install --no-cache-dir qwen-tts==0.1.1 lameenc==1.9.0 'numpy<2.3' 'huggingface-hub<1'; fi
-ENV LINGVA_QWEN_PYTHON=/opt/qwen/bin/python LINGVA_QWEN_MODEL=/home/libretranslate/.local/share/qwen-tts
 COPY --chown=1032:1032 . .
 COPY --from=deps --chown=1032:1032 /opt/lingva/node_modules ./node_modules
 # Long books cross the upstream 250-request worker recycle boundary repeatedly.
@@ -47,7 +41,7 @@ RUN grep -q -- '--max-requests 250 ' /app/scripts/entrypoint.sh \
     && cat scripts/engine/worker_exit.py >> /app/scripts/gunicorn_conf.py \
     && chmod +x scripts/start-docker.sh && chown 1032:1032 /opt/lingva
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 LINGVA_TRANSLATION_PROVIDER=google-scraper LINGVA_DICTIONARY_MODE=local
-ENV LINGVA_WHISPER_MODEL=/models/whisper LINGVA_WHISPER_MODELS=/models/extra \
+ENV LINGVA_WHISPER_MODELS=/models/extra \
     LINGVA_BUILD_CPUS=2 LINGVA_PIPER=1 LINGVA_NLLB=1 LINGVA_SBD_THREADS=1 ARGOS_INTRA_THREADS=2
 LABEL org.opencontainers.image.source="https://github.com/Thana-Teros/lingva-translate"
 EXPOSE 3000

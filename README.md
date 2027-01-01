@@ -10,7 +10,7 @@ Free and open-source translation web application with configurable translation e
 
 ## Features
 
-This branch builds its own image with Docker Compose. Local engines take priority. Select Google Scraper explicitly for online translation. See [local setup](LOCAL.md) for TinyASR, Whisper, Piper, Qwen3-TTS and the single document and EPUB picker.
+This branch builds its own image with Docker Compose. Local engines take priority. Select Google Scraper explicitly for online translation. See [local setup](LOCAL.md) for TinyASR, Whisper Large v3 Turbo, Piper and the single document and EPUB picker.
 Set a private `LINGVA_ADMIN_TOKEN` to install resources from settings. The server
 tab shows storage by category, including OpenVINO weights under Whisper.
 Transfer estimates cover the download only. Indexing and installation are separate phases.

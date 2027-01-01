@@ -23,8 +23,7 @@ environment when using Docker. The test service uses English and French.
 4. Configure API addresses, models and keys in Settings → Translation.
    The data volume stores server.json and engines.json. Back up both
    privately. Disabling downloads does not block external engines.
-5. Preinstalled Whisper models can be mounted read-only at /models/whisper
-   (Tiny) and /models/extra (base, small, turbo).
+5. Mount Whisper Turbo read-only at /models/extra/turbo if preinstalled.
 6. On Linux, run `bash scripts/compose-auto.sh` from the checkout to detect
    local hardware, build the matching image and start the standard project.
    Preview with `bash scripts/compose-auto.sh config --services`. Keep the same
@@ -34,7 +33,7 @@ environment when using Docker. The test service uses English and French.
    `docker compose -p lingva -f compose.local.yml -f compose.intel.yml up -d`.
    The Intel override builds the intel target on x86-64 and exposes renderD128.
    Hardware acceleration in Settings → Server controls all local GPU backends.
-   On Intel all four Whisper models support optional OpenVINO weights. Argos, NLLB and Piper use CPU.
+   On Intel Whisper Turbo supports optional OpenVINO weights. Argos, NLLB and Piper use CPU.
    compose.amd.yml uses the HIP build of CTranslate2 and requires ROCm 7.2
    runtime libraries (including hiprand and hipblas) under /opt/rocm on the host.
    compose.nvidia.yml requires NVIDIA Container Toolkit and a CUDA 12.8
@@ -111,12 +110,10 @@ Live transcription previews speech roughly every two seconds when the worker is 
 A 500 ms pause ends a segment. Enabling live transcription also enables automatic
 stop after more than five seconds of silence following speech. Either option can be disabled.
 
-The default multilingual Tiny directory is LINGVA_WHISPER_MODEL. Optional
-CTranslate2 model subdirectories base, small and turbo belong under
-LINGVA_WHISPER_MODELS (../models for Compose). Copy each complete model
+Place Turbo under LINGVA_WHISPER_MODELS/turbo, copying the entire CTranslate2 model
 including its own tokenizer and vocabulary. Turbo requires the model-specific
 preprocessor_config.json with feature_size 128. Check GET /api/dictation.
-POST /api/transcribe supports model=tiny|base|small|turbo|tinyasr and language=auto|fr|en|de|it|es|pt|ja|ko|zh. Request progress=1 for newline-delimited progress updates on long audio. Short recordings return JSON.
+POST /api/transcribe supports model=turbo|tinyasr and language=auto|fr|en|de|it|es|pt|ja|ko|zh. Request progress=1 for newline-delimited progress updates on long audio. Short recordings return JSON.
 New microphone recordings use WebM/Opus, Ogg/Opus or MP4 depending on browser.
 
 ## EPUB translation
@@ -163,7 +160,7 @@ Dans **Traduire des fichiers**, sélectionner un seul document. Lingva ouvre le 
 
 Dans **Whisper / TinyASR**, installer uniquement les groupes de langues TinyASR nécessaires parmi les neuf langues de l’interface. Les fichiers communs sont réutilisés. La détection automatique est limitée aux langues installées. Les poids INT4, le détecteur de langue et le détecteur de voix sont vérifiés par taille et SHA-256. Le modèle actif est chargé à la demande. Hors Docker, compiler la bibliothèque avec scripts/build-tinyasr.py dans un dossier de travail vide puis cargo build --offline --release --features c-api. Définir LINGVA_TINYASR_LIB et LINGVA_TINYASR_MODELS. Le décodage utilise le même environnement Python que Whisper. Le choix du modèle est conservé dans le navigateur. Maintenir Ctrl + Maj + Espace pour dicter. Les exports SRT et VTT reprennent la transcription originale. OpenVINO fournit des plages de parole, les autres moteurs des mots horodatés.
 
-**Piper / Qwen3-TTS** permet de choisir une voix et de la préécouter. Le fichier compose.yml inclut les bibliothèques Qwen pour CPU. WITH_QWEN_TTS=0 lors de la construction permet de les omettre. Les poids CustomVoice 0.6B (~2,33 Gio) se téléchargent séparément dans les paramètres protégés et restent dans le volume. Hors Docker, définir LINGVA_QWEN_PYTHON et LINGVA_QWEN_MODEL avec le chemin absolu de Python et le dossier du modèle. La synthèse fonctionne sans Internet après installation. Un processus est libéré après 90 secondes d’inactivité. La première lecture nécessite le chargement du modèle.
+**Piper** propose une voix féminine et une voix masculine par langue. Sélectionner la voix pour la préécouter. Les voix installées fonctionnent hors ligne.
 
 ## Google Traduction sur sélection explicite
 
@@ -242,27 +239,23 @@ Activer Piper dans Paramètres → Serveur. La lecture complète utilise des fra
 
 ## Optimisation locale
 
-Pour Tiny, Base et Small, placer les fichiers OpenVINO/whisper-{tiny,base,small}-int8-ov dans share/openvino-{tiny,base,small} en gardant le modèle CTranslate2 correspondant. Pour accélérer Turbo avec un GPU Intel, installer les fichiers du [modèle OpenVINO Turbo INT8](https://huggingface.co/OpenVINO/whisper-large-v3-turbo-int8-ov) dans share/openvino-turbo du volume de données, en plus du modèle Turbo CTranslate2 de secours. Ajouter compose.intel.yml à la commande Compose de construction et de démarrage. Le processus accède à /dev/dri/renderD128 et réutilise la compilation GPU dans le volume local. Ce cache ne contient aucun enregistrement.
+Pour accélérer Turbo avec un GPU Intel, installer les fichiers du [modèle OpenVINO Turbo INT8](https://huggingface.co/OpenVINO/whisper-large-v3-turbo-int8-ov) dans share/openvino-turbo du volume de données, en plus du modèle Turbo CTranslate2 de secours. Ajouter compose.intel.yml à la commande Compose de construction et de démarrage. Le processus accède à /dev/dri/renderD128 et réutilise la compilation GPU dans le volume local. Ce cache ne contient aucun enregistrement.
 
-Dans les paramètres administrateur, CPU · RAM · Whisper affiche le temps CPU cumulé du conteneur et sa mémoire anonyme. Les réglages de 1 à 4 threads concernent le mode CPU. Le délai de libération (0 à 900 secondes) s'applique après une transcription. Piper permet d'installer et de sélectionner [Tom](https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/tom/medium/MODEL_CARD) ou [Ryan](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ryan/medium/MODEL_CARD). Le téléchargement manuel demande une connexion au Hub et le droit correspondant. Les modèles restent sur le serveur jusqu'à leur suppression.
+Dans les paramètres administrateur, CPU · RAM · Whisper affiche le temps CPU cumulé du conteneur et sa mémoire anonyme. Les réglages de 1 à 4 threads concernent le mode CPU. Le délai de libération (0 à 900 secondes) s'applique après une transcription. Piper propose deux voix par langue. Le téléchargement manuel demande une connexion au Hub et le droit correspondant. Les modèles restent sur le serveur jusqu'à leur suppression.
 
-Les lots de documents sont limités à 64 Mio au total. Chaque fichier garde sa limite individuelle. Les passages LibreTranslate sont groupés par huit au maximum. Deux requêtes de traduction au plus sont actives dans une page. Les livres avec contexte restent séquentiels. La pause prend effet après les requêtes en cours. Les passages réussis sont réutilisables dans l'onglet ouvert. Fermer ou recharger cet onglet efface la progression. Les indices de noms propres sont calculés en mémoire pendant la traduction du livre.
+Un seul document ou livre est traité à la fois. Les passages LibreTranslate sont groupés par huit au maximum. Deux requêtes de traduction au plus sont actives dans une page. Les livres avec contexte restent séquentiels. La pause prend effet après les requêtes en cours. Les passages réussis sont réutilisables dans l'onglet ouvert. Fermer ou recharger cet onglet efface la progression. Les indices de noms propres sont calculés en mémoire pendant la traduction du livre.
 
 Un redémarrage du même conteneur réutilise une compilation Next.js terminée. Recréer le conteneur après modification du code ou de sa configuration. LINGVA_FORCE_BUILD=1 force la recompilation au lancement.
 
 ### NLLB-200 local et Google Traduction
 
 Dans **Paramètres → NLLB**, déverrouiller l’administration avec le jeton admin.
-Choisir les versions à télécharger ou à supprimer. Chaque version installée
-apparaît dans le sélecteur de moteur, sans redémarrage. Le chargement sur CPU
-se fait à la première traduction. Changer de version libère la précédente.
+Installer NLLB-200 3,3B. Le modèle apparaît dans le sélecteur sans redémarrage et se charge à la première traduction.
 Après 90 secondes d’inactivité, le serveur libère le modèle.
 La suppression est refusée pendant une requête de traduction sur cette version.
 
 | Version INT8 | Installation | Source |
 |---|---:|---|
-| 600M distillé | 601 Mio | [JustFrederik](https://huggingface.co/JustFrederik/nllb-200-distilled-600M-ct2-int8) |
-| 1,3B standard | 1 325 Mio | [JustFrederik](https://huggingface.co/JustFrederik/nllb-200-1.3B-ct2-int8) |
 | 3,3B | 3 218 Mio | [KomorebiAI](https://huggingface.co/KomorebiAI/nllb-200-3.3B-int8-ct2) |
 
 Les modèles de Meta sont sous licence CC BY-NC 4.0, réservés aux usages non
@@ -270,9 +263,7 @@ commerciaux. Lingva propose 123 destinations. Pour les textes courts ou les
 langues rares, sélectionner explicitement la langue source.
 
 Compose monte le dossier dédié `../nllb` en écriture. Le compte du service
-(UID 1032) devient propriétaire de ce dossier si nécessaire. Les quatre
-fichiers du 600M historique à la racine restent utilisables. Les nouvelles
-installations utilisent des sous-dossiers par version. Les empreintes SHA-256
+(UID 1032) devient propriétaire de ce dossier si nécessaire. Les poids se trouvent dans le sous-dossier 3.3b. Les empreintes SHA-256
 et les révisions sont fixées dans `scripts/nllb_packages.py`. Le démarrage ne télécharge aucune ressource.
 Le réglage de synthèse vocale commande le service Piper. Whisper transcrit le son.
 Si des fichiers sont disponibles dans `../bench-nllb/6`, `13` ou `33`,
@@ -296,7 +287,7 @@ disponible. Si aucun moteur local n’est actif, choisir explicitement un moteur
 externe. Les réglages de démarrage ont leur propre bouton de redémarrage.
 
 Les téléchargements Whisper et Piper sont vérifiés par taille et SHA-256.
-Le volume persistant contient share/lingva-whisper/{tiny,base,small,turbo,tinyasr}
+Le volume persistant contient share/lingva-whisper/{turbo,tinyasr}
 et share/lingva-voices. Pour migrer des modèles montés en lecture seule,
 copier chaque modèle dans son répertoire, donner les droits à 1032:1032,
 puis retirer les anciens montages de modèles. Garder les originaux en sauvegarde.
